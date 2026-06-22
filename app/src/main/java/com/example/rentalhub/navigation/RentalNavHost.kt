@@ -26,13 +26,14 @@ import com.example.rentalhub.ui.admin.customer.CustomerListScreen
 import com.example.rentalhub.ui.admin.dashboard.AdminDashboardScreen
 import com.example.rentalhub.ui.admin.payment.PaymentDetailScreen
 import com.example.rentalhub.ui.admin.payment.PaymentListScreen
+import com.example.rentalhub.ui.admin.payment.AddPaymentScreen
 import com.example.rentalhub.ui.admin.property.AddEditPropertyScreen
 import com.example.rentalhub.ui.admin.property.PropertyDetailScreen
 import com.example.rentalhub.ui.admin.property.PropertyListScreen
 import com.example.rentalhub.ui.admin.rental.AddEditRentalScreen
 import com.example.rentalhub.ui.admin.rental.RentalMappingScreen
-import com.example.rentalhub.ui.admin.reports.ReportDetailScreen
 import com.example.rentalhub.ui.admin.reports.ReportsScreen
+import com.example.rentalhub.ui.admin.utility.AddUtilityScreen
 import com.example.rentalhub.ui.admin.utility.UtilityManagementScreen
 import com.example.rentalhub.ui.auth.LoginScreen
 import com.example.rentalhub.ui.components.RentalBottomBar
@@ -51,9 +52,9 @@ import com.example.rentalhub.ui.customer.utility.CustomerUtilityScreen
 fun RentalNavHost(
     navController: NavHostController = rememberNavController()
 ) {
-    var isAdmin by rememberSaveable { mutableStateOf<Boolean?>(null) }
-    var loggedInUserId by rememberSaveable { mutableStateOf(0L) }
-    var selectedTab by rememberSaveable { mutableIntStateOf(0) }
+    var isAdmin by remember { mutableStateOf<Boolean?>(null) }
+    var loggedInUserId by remember { mutableStateOf(0L) }
+    var selectedTab by remember { mutableIntStateOf(0) }
 
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route
@@ -162,6 +163,7 @@ fun RentalNavHost(
                     onPropertyClick = { navController.navigate(PropertyDetailRoute(it)) },
                     onAddProperty = { navController.navigate(AddEditPropertyRoute()) },
                     onAddTenant = { navController.navigate(AddEditCustomerRoute()) },
+                    onManageLeases = { navController.navigate(RentalMappingListRoute) },
                     onPaymentClick = { navController.navigate(PaymentDetailRoute(it)) },
                     onViewAllPayments = {
                         selectedTab = 3
@@ -183,14 +185,16 @@ fun RentalNavHost(
                     propertyId = route.propertyId,
                     onBack = { navController.popBackStack() },
                     onEdit = { navController.navigate(AddEditPropertyRoute(it)) },
+                    onAssignTenant = { navController.navigate(AddEditRentalRoute(prefillPropertyId = it)) },
                     onManageUtilities = { navController.navigate(UtilityManagementRoute) }
                 )
             }
 
             composable<AddEditPropertyRoute> { backStackEntry ->
                 val route = backStackEntry.toRoute<AddEditPropertyRoute>()
+                val safePropertyId = if (route.propertyId == -1L) null else route.propertyId
                 AddEditPropertyScreen(
-                    propertyId = route.propertyId,
+                    propertyId = safePropertyId,
                     onBack = { navController.popBackStack() },
                     onSaved = { navController.popBackStack() }
                 )
@@ -208,14 +212,16 @@ fun RentalNavHost(
                 CustomerDetailScreen(
                     customerId = route.customerId,
                     onBack = { navController.popBackStack() },
-                    onEdit = { navController.navigate(AddEditCustomerRoute(it)) }
+                    onEdit = { navController.navigate(AddEditCustomerRoute(it)) },
+                    onAssignProperty = { navController.navigate(AddEditRentalRoute(prefillCustomerId = it)) }
                 )
             }
 
             composable<AddEditCustomerRoute> { backStackEntry ->
                 val route = backStackEntry.toRoute<AddEditCustomerRoute>()
+                val safeCustomerId = if (route.customerId == -1L) null else route.customerId
                 AddEditCustomerScreen(
-                    customerId = route.customerId,
+                    customerId = safeCustomerId,
                     onBack = { navController.popBackStack() },
                     onSaved = { navController.popBackStack() }
                 )
@@ -230,8 +236,13 @@ fun RentalNavHost(
 
             composable<AddEditRentalRoute> { backStackEntry ->
                 val route = backStackEntry.toRoute<AddEditRentalRoute>()
+                val safeMappingId = if (route.mappingId == -1L) null else route.mappingId
+                val safePrefillCustomerId = if (route.prefillCustomerId == -1L) null else route.prefillCustomerId
+                val safePrefillPropertyId = if (route.prefillPropertyId == -1L) null else route.prefillPropertyId
                 AddEditRentalScreen(
-                    mappingId = route.mappingId,
+                    mappingId = safeMappingId,
+                    prefillCustomerId = safePrefillCustomerId,
+                    prefillPropertyId = safePrefillPropertyId,
                     onBack = { navController.popBackStack() },
                     onSaved = { navController.popBackStack() }
                 )
@@ -239,13 +250,28 @@ fun RentalNavHost(
 
             composable<UtilityManagementRoute> {
                 UtilityManagementScreen(
-                    onBack = { navController.popBackStack() }
+                    onAddUtility = { navController.navigate(AddUtilityRoute) }
+                )
+            }
+
+            composable<AddUtilityRoute> {
+                AddUtilityScreen(
+                    onBack = { navController.popBackStack() },
+                    onSaved = { navController.popBackStack() }
                 )
             }
 
             composable<PaymentListRoute> {
                 PaymentListScreen(
-                    onPaymentClick = { navController.navigate(PaymentDetailRoute(it)) }
+                    onNavigateToDetail = { navController.navigate(PaymentDetailRoute(it)) },
+                    onAddPayment = { navController.navigate(AddPaymentRoute) }
+                )
+            }
+            
+            composable<AddPaymentRoute> {
+                AddPaymentScreen(
+                    onBack = { navController.popBackStack() },
+                    onSaved = { navController.popBackStack() }
                 )
             }
 
@@ -253,17 +279,12 @@ fun RentalNavHost(
                 val route = backStackEntry.toRoute<PaymentDetailRoute>()
                 PaymentDetailScreen(
                     paymentId = route.paymentId,
-                    onBack = { navController.popBackStack() },
-                    onViewReceipt = { navController.navigate(ReceiptRoute(it)) }
+                    onNavigateBack = { navController.popBackStack() }
                 )
             }
 
             composable<ReportsRoute> {
-                ReportsScreen(
-                    onReportClick = { reportType ->
-                        navController.navigate(ReportsRoute)
-                    }
-                )
+                ReportsScreen()
             }
 
             // ===== CUSTOMER SCREENS =====

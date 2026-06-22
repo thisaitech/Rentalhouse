@@ -1,16 +1,21 @@
 package com.example.rentalhub.data.repository
 
 import com.example.rentalhub.data.local.dao.RentalMappingDao
+import com.example.rentalhub.data.local.dao.CustomerDao
+import com.example.rentalhub.data.local.dao.PropertyDao
 import com.example.rentalhub.data.local.entity.RentalMappingEntity
 import com.example.rentalhub.domain.model.RentalMapping
 import com.example.rentalhub.domain.repository.RentalRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
-import javax.inject.Inject
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.firstOrNull
+import javax.inject.Inject
 
 class RentalRepositoryImpl @Inject constructor(
-    private val rentalMappingDao: RentalMappingDao
+    private val rentalMappingDao: RentalMappingDao,
+    private val customerDao: CustomerDao,
+    private val propertyDao: PropertyDao
 ) : RentalRepository {
 
     override fun getAll(): Flow<List<RentalMapping>> {
@@ -46,7 +51,22 @@ class RentalRepositoryImpl @Inject constructor(
     }
 
     override fun getActiveWithDetails(): Flow<List<RentalMapping>> {
-        return getActiveRentals()
+        return combine(
+            rentalMappingDao.getAll(),
+            customerDao.getAll(),
+            propertyDao.getAll()
+        ) { mappings, customers, properties ->
+            mappings.filter { it.isActive }.map { mapping ->
+                val customer = customers.find { it.id == mapping.customerId }
+                val property = properties.find { it.id == mapping.propertyIdRef }
+                mapping.toDomain().copy(
+                    customerName = customer?.name,
+                    customerMobile = customer?.mobile,
+                    propertyName = property?.name,
+                    propertyAddress = property?.address
+                )
+            }
+        }
     }
 
     override fun getActiveCount(): Flow<Int> {

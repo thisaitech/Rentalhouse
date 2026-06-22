@@ -32,6 +32,7 @@ fun AdminDashboardScreen(
     onPropertyClick: (Long) -> Unit,
     onAddProperty: () -> Unit,
     onAddTenant: () -> Unit,
+    onManageLeases: () -> Unit,
     onPaymentClick: (Long) -> Unit,
     onViewAllPayments: () -> Unit
 ) {
@@ -132,6 +133,7 @@ fun AdminDashboardScreen(
                 ) {
                     QuickActionButton(icon = Icons.Default.AddHome, label = "Property", onClick = onAddProperty)
                     QuickActionButton(icon = Icons.Default.PersonAdd, label = "Tenant", onClick = onAddTenant)
+                    QuickActionButton(icon = Icons.Default.Description, label = "Lease", onClick = onManageLeases)
                     QuickActionButton(icon = Icons.Default.Receipt, label = "Payment", onClick = onViewAllPayments)
                 }
             }
@@ -156,14 +158,14 @@ fun AdminDashboardScreen(
                 }
             }
 
-            items(uiState.recentPayments) { payment ->
+            items(uiState.recentPaymentDisplays) { display ->
                 PaymentCard(
-                    tenantName = "Payment #${payment.id}",
-                    amount = payment.totalPaid,
-                    paymentDate = payment.paymentDate,
-                    status = payment.status.name,
-                    rentMonth = payment.rentMonth,
-                    onClick = { onPaymentClick(payment.id) },
+                    tenantName = "${display.tenantName} – ${display.propertyName}",
+                    amount = display.payment.totalPaid,
+                    paymentDate = display.payment.paymentDate,
+                    status = display.payment.status.name,
+                    rentMonth = display.payment.rentMonth,
+                    onClick = { onPaymentClick(display.payment.id) },
                     modifier = Modifier.padding(bottom = 12.dp)
                 )
             }

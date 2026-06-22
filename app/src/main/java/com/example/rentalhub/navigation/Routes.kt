@@ -24,7 +24,7 @@ data object PropertyListRoute
 data class PropertyDetailRoute(val propertyId: Long)
 
 @Serializable
-data class AddEditPropertyRoute(val propertyId: Long? = null)
+data class AddEditPropertyRoute(val propertyId: Long = -1L)
 
 @Serializable
 data object CustomerListRoute
@@ -33,22 +33,28 @@ data object CustomerListRoute
 data class CustomerDetailRoute(val customerId: Long)
 
 @Serializable
-data class AddEditCustomerRoute(val customerId: Long? = null)
+data class AddEditCustomerRoute(val customerId: Long = -1L)
 
 @Serializable
 data object RentalMappingListRoute
 
 @Serializable
-data class AddEditRentalRoute(val mappingId: Long? = null)
+data class AddEditRentalRoute(val mappingId: Long = -1L, val prefillCustomerId: Long = -1L, val prefillPropertyId: Long = -1L)
 
 @Serializable
 data object UtilityManagementRoute
+
+@Serializable
+data object AddUtilityRoute
 
 @Serializable
 data object PaymentListRoute
 
 @Serializable
 data class PaymentDetailRoute(val paymentId: Long)
+
+@Serializable
+object AddPaymentRoute
 
 @Serializable
 data object ReportsRoute

@@ -8,4 +8,9 @@ import dagger.hilt.android.HiltAndroidApp
  * Annotated with @HiltAndroidApp to trigger Hilt's code generation.
  */
 @HiltAndroidApp
-class RentalHubApp : Application()
+class RentalHubApp : Application() {
+    override fun onCreate() {
+        super.onCreate()
+        Thread.setDefaultUncaughtExceptionHandler(CrashHandler(this))
+    }
+}

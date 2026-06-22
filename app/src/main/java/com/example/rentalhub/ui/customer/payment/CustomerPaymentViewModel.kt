@@ -5,149 +5,137 @@ import androidx.lifecycle.viewModelScope
 import com.example.rentalhub.domain.model.Payment
 import com.example.rentalhub.domain.model.PaymentMethod
 import com.example.rentalhub.domain.model.PaymentStatus
+import com.example.rentalhub.domain.model.RentalMapping
+import com.example.rentalhub.domain.repository.CustomerRepository
 import com.example.rentalhub.domain.repository.PaymentRepository
 import com.example.rentalhub.domain.repository.RentalRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
-import java.util.UUID
+import java.util.*
 import javax.inject.Inject
 
-enum class PaymentTab { UPI, CARDS, NET_BANKING }
-
-enum class UpiOption(val displayName: String, val iconChar: String) {
-    GOOGLE_PAY("Google Pay", "G"),
-    PHONEPE("PhonePe", "P"),
-    PAYTM("Paytm", "₹")
-}
-
-sealed class PaymentResult {
-    data class Success(
-        val transactionId: String,
-        val amountPaid: Double,
-        val dateTime: String
-    ) : PaymentResult()
-
-    data class Failure(
-        val errorMessage: String
-    ) : PaymentResult()
-}
-
-data class PaymentUiState(
-    val rentAmount: Double = 0.0,
+data class CustomerPaymentState(
+    val isLoading: Boolean = true,
+    val rentalMapping: RentalMapping? = null,
+    val monthlyRent: Double = 0.0,
+    val outstandingAmount: Double = 0.0,
     val fineAmount: Double = 0.0,
-    val totalAmount: Double = 0.0,
-    val selectedTab: PaymentTab = PaymentTab.UPI,
-    val selectedUpiOption: UpiOption? = null,
-    val isProcessing: Boolean = false,
-    val paymentResult: PaymentResult? = null,
-    val rentalMappingId: Long = 0,
-    val rentMonth: String = "",
-    val errorMessage: String? = null
+    val totalPayable: Double = 0.0,
+    val unpaidMonths: Int = 0,
+    val selectedMethod: String = "UPI",
+    val currentRentMonth: String = ""
 )
 
 @HiltViewModel
 class CustomerPaymentViewModel @Inject constructor(
+    private val rentalRepository: RentalRepository,
     private val paymentRepository: PaymentRepository,
-    private val rentalRepository: RentalRepository
+    private val customerRepository: CustomerRepository
 ) : ViewModel() {
 
-    private val _state = MutableStateFlow(PaymentUiState())
-    val state: StateFlow<PaymentUiState> = _state.asStateFlow()
+    private val _state = MutableStateFlow(CustomerPaymentState())
+    val state: StateFlow<CustomerPaymentState> = _state.asStateFlow()
 
-    fun initPayment(
-        rentAmount: Double,
-        fineAmount: Double,
-        rentalMappingId: Long,
-        rentMonth: String
-    ) {
-        _state.update {
-            it.copy(
-                rentAmount = rentAmount,
-                fineAmount = fineAmount,
-                totalAmount = rentAmount + fineAmount,
-                rentalMappingId = rentalMappingId,
-                rentMonth = rentMonth
-            )
-        }
-    }
-
-    fun selectTab(tab: PaymentTab) {
-        _state.update { it.copy(selectedTab = tab, selectedUpiOption = null) }
-    }
-
-    fun selectUpiOption(option: UpiOption) {
-        _state.update { it.copy(selectedUpiOption = option) }
-    }
-
-    fun processPayment() {
+    fun load(userId: Long) {
         viewModelScope.launch {
-            _state.update { it.copy(isProcessing = true, paymentResult = null) }
+            _state.update { it.copy(isLoading = true) }
+            val customer = customerRepository.getByIdSync(userId) ?: run {
+                _state.update { it.copy(isLoading = false) }
+                return@launch
+            }
+            val rentals = rentalRepository.getActiveByCustomerId(customer.id)
+                .catch { emit(emptyList()) }.firstOrNull() ?: emptyList()
+            val active = rentals.firstOrNull()
+            if (active == null) {
+                _state.update { it.copy(isLoading = false) }
+                return@launch
+            }
+            val payments = paymentRepository.getByRentalMappingId(active.id)
+                .catch { emit(emptyList()) }.firstOrNull() ?: emptyList()
 
-            // Simulate payment processing with a 2-3 second delay
-            delay(2500)
-
-            val transactionId = "TXN${UUID.randomUUID().toString().take(8).uppercase()}"
-            val dateFormat = SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.getDefault())
-            val dateTime = dateFormat.format(Date())
-
-            // Simulate 90% success rate
-            val isSuccess = (0..9).random() < 9
-
-            if (isSuccess) {
-                try {
-                    // Record payment in repository
-                    val payment = Payment(
-                        transactionId = transactionId,
-                        rentalMappingId = _state.value.rentalMappingId,
-                        paymentDate = System.currentTimeMillis(),
-                        rentMonth = _state.value.rentMonth,
-                        rentAmount = _state.value.rentAmount,
-                        fineAmount = _state.value.fineAmount,
-                        totalPaid = _state.value.totalAmount,
-                        paymentMethod = when (_state.value.selectedTab) {
-                            PaymentTab.UPI -> PaymentMethod.UPI
-                            PaymentTab.CARDS -> PaymentMethod.CARD
-                            PaymentTab.NET_BANKING -> PaymentMethod.BANK_TRANSFER
-                        },
-                        status = PaymentStatus.SUCCESS
-                    )
-                    paymentRepository.insert(payment)
-                } catch (_: Exception) {
-                    // Payment recorded even if DB fails
-                }
-
-                _state.update {
-                    it.copy(
-                        isProcessing = false,
-                        paymentResult = PaymentResult.Success(
-                            transactionId = transactionId,
-                            amountPaid = it.totalAmount,
-                            dateTime = dateTime
-                        )
-                    )
-                }
-            } else {
-                _state.update {
-                    it.copy(
-                        isProcessing = false,
-                        paymentResult = PaymentResult.Failure(
-                            errorMessage = "Payment declined by bank. Please try again or use a different payment method."
-                        )
-                    )
-                }
+            val outstanding = calculateOutstanding(active, payments)
+            val monthFmt = SimpleDateFormat("MMM yyyy", Locale.getDefault())
+            _state.update {
+                it.copy(
+                    isLoading = false,
+                    rentalMapping = active,
+                    monthlyRent = active.monthlyRent,
+                    outstandingAmount = outstanding.first,
+                    fineAmount = outstanding.second,
+                    totalPayable = outstanding.first + outstanding.second,
+                    unpaidMonths = outstanding.third,
+                    currentRentMonth = monthFmt.format(Date())
+                )
             }
         }
     }
 
-    fun resetPaymentResult() {
-        _state.update { it.copy(paymentResult = null) }
+    fun selectMethod(method: String) {
+        _state.update { it.copy(selectedMethod = method) }
+    }
+
+    fun recordPayment(transactionId: String) {
+        viewModelScope.launch {
+            val s = _state.value
+            val mapping = s.rentalMapping ?: return@launch
+            val monthFmt = SimpleDateFormat("yyyy-MM", Locale.getDefault())
+            val payment = Payment(
+                transactionId = transactionId,
+                rentalMappingId = mapping.id,
+                paymentDate = System.currentTimeMillis(),
+                rentMonth = monthFmt.format(Date()),
+                rentAmount = s.outstandingAmount,
+                fineAmount = s.fineAmount,
+                totalPaid = s.totalPayable,
+                paymentMethod = try { PaymentMethod.valueOf(s.selectedMethod) } catch (e: Exception) { PaymentMethod.UPI },
+                status = PaymentStatus.SUCCESS
+            )
+            paymentRepository.insert(payment)
+        }
+    }
+
+    private fun calculateOutstanding(rental: RentalMapping, payments: List<Payment>): Triple<Double, Double, Int> {
+        val dateFormat = SimpleDateFormat("yyyy-MM", Locale.getDefault())
+        val startCal = Calendar.getInstance().apply { timeInMillis = rental.rentStartDate }
+        val nowCal = Calendar.getInstance()
+        val paidMonths = payments.filter { it.status == PaymentStatus.SUCCESS }.map { it.rentMonth }.toSet()
+        var unpaidCount = 0
+        val tempCal = Calendar.getInstance().apply {
+            set(Calendar.YEAR, startCal.get(Calendar.YEAR))
+            set(Calendar.MONTH, startCal.get(Calendar.MONTH))
+            set(Calendar.DAY_OF_MONTH, 1)
+        }
+        while (!tempCal.after(nowCal)) {
+            val monthKey = dateFormat.format(tempCal.time)
+            if (!paidMonths.contains(monthKey)) unpaidCount++
+            tempCal.add(Calendar.MONTH, 1)
+        }
+        val outstanding = unpaidCount * rental.monthlyRent
+        var totalFine = 0.0
+        val fineCal = Calendar.getInstance()
+        val checkCal = Calendar.getInstance().apply {
+            set(startCal.get(Calendar.YEAR), startCal.get(Calendar.MONTH), 1)
+        }
+        while (!checkCal.after(nowCal)) {
+            val monthKey = dateFormat.format(checkCal.time)
+            if (!paidMonths.contains(monthKey)) {
+                fineCal.set(checkCal.get(Calendar.YEAR), checkCal.get(Calendar.MONTH),
+                    minOf(rental.dueDay, checkCal.getActualMaximum(Calendar.DAY_OF_MONTH)))
+                fineCal.add(Calendar.DAY_OF_MONTH, rental.gracePeriodDays)
+                if (nowCal.after(fineCal)) {
+                    val overdueDays = ((nowCal.timeInMillis - fineCal.timeInMillis) / 86400000).toInt()
+                    totalFine += overdueDays * rental.finePerDay
+                }
+            }
+            checkCal.add(Calendar.MONTH, 1)
+        }
+        return Triple(outstanding, totalFine, unpaidCount)
     }
 }
