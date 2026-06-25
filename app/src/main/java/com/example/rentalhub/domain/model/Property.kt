@@ -28,6 +28,14 @@ enum class PropertyType {
     SHOP,
     COMMERCIAL;
 
+    fun displayName(): String = when (this) {
+        HOUSE -> "House"
+        APARTMENT -> "Apartment"
+        VILLA -> "Villa"
+        SHOP -> "Shop"
+        COMMERCIAL -> "Commercial"
+    }
+
     companion object {
         fun fromString(value: String): PropertyType {
             return entries.firstOrNull { it.name.equals(value, ignoreCase = true) } ?: HOUSE

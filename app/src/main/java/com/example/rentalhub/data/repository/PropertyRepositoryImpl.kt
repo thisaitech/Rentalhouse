@@ -46,13 +46,8 @@ class PropertyRepositoryImpl @Inject constructor(
         else propertyDao.countVacant()
     }
     
-    override fun getCountByType(type: PropertyType): Flow<Int> {
-        return if (type == PropertyType.HOUSE || type == PropertyType.APARTMENT || type == PropertyType.VILLA) {
-            propertyDao.countHouses()
-        } else {
-            propertyDao.countShops()
-        }
-    }
+    override fun getCountByType(type: PropertyType): Flow<Int> =
+        propertyDao.countByType(type.name)
 
     override suspend fun insert(property: Property): Long {
         return propertyDao.insert(property.toEntity())
@@ -63,11 +58,11 @@ class PropertyRepositoryImpl @Inject constructor(
     }
     
     override suspend fun updateStatus(id: Long, status: PropertyStatus) {
-        // Not optimized, but works for local db
+        propertyDao.updateStatus(id, status.name)
     }
 
     override suspend fun delete(id: Long) {
-        // Needs proper deletion if using an ID
+        propertyDao.getById(id).firstOrNull()?.let { propertyDao.delete(it) }
     }
 }
 

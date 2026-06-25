@@ -13,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.example.rentalhub.domain.model.PropertyType
 import com.example.rentalhub.theme.*
 import com.example.rentalhub.ui.components.AppTopBar
 import com.example.rentalhub.ui.components.StatCard
@@ -22,15 +23,27 @@ import com.example.rentalhub.ui.theme.UiDimens
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ReportsScreen(
-    viewModel: ReportsViewModel = hiltViewModel()
+    viewModel: ReportsViewModel = hiltViewModel(),
+    onTotalCollectionsClick: () -> Unit = {},
+    onFineCollectionsClick: () -> Unit = {},
+    onTotalPaymentsClick: () -> Unit = {},
+    onActiveLeasesClick: () -> Unit = {},
+    onTotalPropertiesClick: () -> Unit = {},
+    onOccupiedClick: () -> Unit = {},
+    onVacantClick: () -> Unit = {},
+    onOccupancyRateClick: () -> Unit = {},
+    onPropertyTypeClick: (PropertyType) -> Unit = {}
 ) {
     val totalCollections by viewModel.totalCollections.collectAsState()
     val totalFineCollections by viewModel.totalFineCollections.collectAsState()
     val totalProperties by viewModel.totalProperties.collectAsState()
     val occupiedCount by viewModel.occupiedCount.collectAsState()
     val vacantCount by viewModel.vacantCount.collectAsState()
-    val totalHouses by viewModel.totalHouses.collectAsState()
-    val totalShops by viewModel.totalShops.collectAsState()
+    val houseCount by viewModel.houseCount.collectAsState()
+    val apartmentCount by viewModel.apartmentCount.collectAsState()
+    val villaCount by viewModel.villaCount.collectAsState()
+    val shopCount by viewModel.shopCount.collectAsState()
+    val commercialCount by viewModel.commercialCount.collectAsState()
     val activeLeases by viewModel.activeLeases.collectAsState()
     val totalPayments by viewModel.totalPayments.collectAsState()
 
@@ -65,7 +78,8 @@ fun ReportsScreen(
                         icon = Icons.Default.CurrencyRupee,
                         gradientColors = listOf(TealLight, Teal),
                         modifier = Modifier.weight(1f).fillMaxHeight(),
-                        compact = true
+                        compact = true,
+                        onClick = onTotalCollectionsClick
                     )
                     StatCard(
                         title = "Fine Collections",
@@ -73,7 +87,8 @@ fun ReportsScreen(
                         icon = Icons.Default.Warning,
                         gradientColors = listOf(AmberLight, Amber),
                         modifier = Modifier.weight(1f).fillMaxHeight(),
-                        compact = true
+                        compact = true,
+                        onClick = onFineCollectionsClick
                     )
                 }
             }
@@ -85,7 +100,8 @@ fun ReportsScreen(
                         icon = Icons.Default.Receipt,
                         gradientColors = listOf(BlueLight, Blue),
                         modifier = Modifier.weight(1f).fillMaxHeight(),
-                        compact = true
+                        compact = true,
+                        onClick = onTotalPaymentsClick
                     )
                     StatCard(
                         title = "Active Leases",
@@ -93,7 +109,8 @@ fun ReportsScreen(
                         icon = Icons.Default.Description,
                         gradientColors = listOf(PurpleLight, Purple),
                         modifier = Modifier.weight(1f).fillMaxHeight(),
-                        compact = true
+                        compact = true,
+                        onClick = onActiveLeasesClick
                     )
                 }
             }
@@ -117,7 +134,8 @@ fun ReportsScreen(
                         icon = Icons.Default.LocationCity,
                         gradientColors = listOf(BlueLight, Blue),
                         modifier = Modifier.weight(1f).fillMaxHeight(),
-                        compact = true
+                        compact = true,
+                        onClick = onTotalPropertiesClick
                     )
                     StatCard(
                         title = "Occupied",
@@ -125,7 +143,8 @@ fun ReportsScreen(
                         icon = Icons.Default.Home,
                         gradientColors = listOf(TealLight, Teal),
                         modifier = Modifier.weight(1f).fillMaxHeight(),
-                        compact = true
+                        compact = true,
+                        onClick = onOccupiedClick
                     )
                 }
             }
@@ -137,7 +156,8 @@ fun ReportsScreen(
                         icon = Icons.Default.HomeWork,
                         gradientColors = listOf(PurpleLight, Purple),
                         modifier = Modifier.weight(1f).fillMaxHeight(),
-                        compact = true
+                        compact = true,
+                        onClick = onVacantClick
                     )
                     StatCard(
                         title = "Occupancy Rate",
@@ -145,7 +165,8 @@ fun ReportsScreen(
                         icon = Icons.Default.Percent,
                         gradientColors = listOf(AmberLight, Amber),
                         modifier = Modifier.weight(1f).fillMaxHeight(),
-                        compact = true
+                        compact = true,
+                        onClick = onOccupancyRateClick
                     )
                 }
             }
@@ -163,26 +184,24 @@ fun ReportsScreen(
             }
             SlideUpFadeIn(index = 7) {
                 ReportStatRow {
-                    StatCard(
-                        title = "Houses",
-                        value = "$totalHouses",
-                        icon = Icons.Default.House,
-                        gradientColors = listOf(TealLight, TealDark),
-                        modifier = Modifier.weight(1f).fillMaxHeight(),
-                        compact = true
-                    )
-                    StatCard(
-                        title = "Shops",
-                        value = "$totalShops",
-                        icon = Icons.Default.Store,
-                        gradientColors = listOf(PurpleLight, Purple),
-                        modifier = Modifier.weight(1f).fillMaxHeight(),
-                        compact = true
-                    )
+                    PropertyTypeStatCard(PropertyType.HOUSE, houseCount, onPropertyTypeClick)
+                    PropertyTypeStatCard(PropertyType.APARTMENT, apartmentCount, onPropertyTypeClick)
+                }
+            }
+            SlideUpFadeIn(index = 8) {
+                ReportStatRow {
+                    PropertyTypeStatCard(PropertyType.VILLA, villaCount, onPropertyTypeClick)
+                    PropertyTypeStatCard(PropertyType.SHOP, shopCount, onPropertyTypeClick)
+                }
+            }
+            SlideUpFadeIn(index = 9) {
+                ReportStatRow {
+                    PropertyTypeStatCard(PropertyType.COMMERCIAL, commercialCount, onPropertyTypeClick)
+                    Spacer(modifier = Modifier.weight(1f))
                 }
             }
 
-            SlideUpFadeIn(index = 8) {
+            SlideUpFadeIn(index = 10) {
                 Card(
                     colors = CardDefaults.cardColors(containerColor = SurfaceCard),
                     shape = CardShape,
@@ -205,7 +224,11 @@ fun ReportsScreen(
                             modifier = Modifier.padding(vertical = 12.dp)
                         )
                         ReportRow("Properties", "$totalProperties")
-                        ReportRow("Houses / Shops", "$totalHouses / $totalShops")
+                        ReportRow("Houses", "$houseCount")
+                        ReportRow("Apartments", "$apartmentCount")
+                        ReportRow("Villas", "$villaCount")
+                        ReportRow("Shops", "$shopCount")
+                        ReportRow("Commercial", "$commercialCount")
                         ReportRow("Occupied / Vacant", "$occupiedCount / $vacantCount")
                     }
                 }
@@ -214,6 +237,30 @@ fun ReportsScreen(
             Spacer(modifier = Modifier.height(UiDimens.screenVertical))
         }
     }
+}
+
+@Composable
+private fun RowScope.PropertyTypeStatCard(
+    type: PropertyType,
+    count: Int,
+    onClick: (PropertyType) -> Unit
+) {
+    val (icon, colors) = when (type) {
+        PropertyType.HOUSE -> Icons.Default.House to listOf(TealLight, TealDark)
+        PropertyType.APARTMENT -> Icons.Default.Apartment to listOf(BlueLight, Blue)
+        PropertyType.VILLA -> Icons.Default.Villa to listOf(PurpleLight, Purple)
+        PropertyType.SHOP -> Icons.Default.Store to listOf(AmberLight, Amber)
+        PropertyType.COMMERCIAL -> Icons.Default.Business to listOf(RedLight, Red)
+    }
+    StatCard(
+        title = type.displayName() + "s",
+        value = "$count",
+        icon = icon,
+        gradientColors = colors,
+        modifier = Modifier.weight(1f).fillMaxHeight(),
+        compact = true,
+        onClick = { onClick(type) }
+    )
 }
 
 @Composable

@@ -12,6 +12,7 @@ data class RentDueAlert(
     val rentMonth: String,
     val rentMonthLabel: String,
     val amountDue: Double,
+    val lateFineAmount: Double = 0.0,
     val dueDateMillis: Long,
     val type: RentAlertType,
     val daysOverdue: Int = 0,

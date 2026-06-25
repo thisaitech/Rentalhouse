@@ -18,13 +18,13 @@ data object LoginRoute
 data object AdminDashboardRoute
 
 @Serializable
-data object PropertyListRoute
+data class PropertyListRoute(val statusFilter: String = "ALL", val typeFilter: String = "ALL")
 
 @Serializable
 data class PropertyDetailRoute(val propertyId: Long)
 
 @Serializable
-data class AddEditPropertyRoute(val propertyId: Long = -1L)
+data class AddEditPropertyRoute(val propertyId: Long = -1L, val prefillType: String = "HOUSE")
 
 @Serializable
 data object CustomerListRoute

@@ -6,6 +6,7 @@ import com.example.rentalhub.domain.model.RentDueAlert
 import com.example.rentalhub.domain.model.RentalMapping
 import com.example.rentalhub.domain.repository.PaymentRepository
 import com.example.rentalhub.domain.repository.RentalRepository
+import com.example.rentalhub.domain.util.RentFineCalculator
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import java.text.SimpleDateFormat
@@ -45,7 +46,7 @@ class GetRentDueAlertsUseCase @Inject constructor(
         payments: List<com.example.rentalhub.domain.model.Payment>,
         upcomingWindowDays: Int
     ): RentDueAlert? {
-        val now = startOfDay(Calendar.getInstance())
+        val now = RentFineCalculator.startOfDay(Calendar.getInstance())
         val paidMonths = payments
             .filter { it.rentalMappingId == rental.id && it.status == PaymentStatus.SUCCESS }
             .map { it.rentMonth }
@@ -85,16 +86,24 @@ class GetRentDueAlertsUseCase @Inject constructor(
             clearTime()
         }
 
-        val graceEndCal = dueCal.clone() as Calendar
-        graceEndCal.add(Calendar.DAY_OF_MONTH, rental.gracePeriodDays)
+        val lateStartCal = dueCal.clone() as Calendar
+        lateStartCal.add(Calendar.DAY_OF_MONTH, 1 + rental.gracePeriodDays)
 
         val tenantName = rental.customerName ?: "Tenant #${rental.customerId}"
         val propertyName = rental.propertyName ?: "Property"
         val rentMonth = monthKeyFormat.format(unpaidMonth.time)
         val rentMonthLabel = monthLabelFormat.format(unpaidMonth.time)
         val amountDue = unpaidMonths * rental.monthlyRent
+        val lateFine = RentFineCalculator.calculateTotalFine(rental, payments, now)
 
-        return if (now.after(graceEndCal)) {
+        return if (!now.before(lateStartCal)) {
+            val daysOverdue = RentFineCalculator.lateDaysForMonth(
+                unpaidMonth.get(Calendar.YEAR),
+                unpaidMonth.get(Calendar.MONTH),
+                rental.dueDay,
+                rental.gracePeriodDays,
+                now
+            )
             RentDueAlert(
                 rentalMappingId = rental.id,
                 tenantName = tenantName,
@@ -102,9 +111,10 @@ class GetRentDueAlertsUseCase @Inject constructor(
                 rentMonth = rentMonth,
                 rentMonthLabel = rentMonthLabel,
                 amountDue = amountDue,
+                lateFineAmount = lateFine,
                 dueDateMillis = dueCal.timeInMillis,
                 type = RentAlertType.OVERDUE,
-                daysOverdue = daysBetween(graceEndCal, now),
+                daysOverdue = daysOverdue,
                 unpaidMonths = unpaidMonths
             )
         } else {
@@ -144,9 +154,5 @@ class GetRentDueAlertsUseCase @Inject constructor(
         set(Calendar.MINUTE, 0)
         set(Calendar.SECOND, 0)
         set(Calendar.MILLISECOND, 0)
-    }
-
-    private fun startOfDay(calendar: Calendar): Calendar {
-        return (calendar.clone() as Calendar).apply { clearTime() }
     }
 }

@@ -66,7 +66,11 @@ fun RentDueAlertCard(
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = "${alert.rentMonthLabel} · ₹${String.format("%.0f", alert.amountDue)}",
+                    text = if (alert.lateFineAmount > 0) {
+                        "${alert.rentMonthLabel} · ₹${String.format("%.0f", alert.amountDue)} + ₹${String.format("%.0f", alert.lateFineAmount)} late fee"
+                    } else {
+                        "${alert.rentMonthLabel} · ₹${String.format("%.0f", alert.amountDue)}"
+                    },
                     color = TextSecondary,
                     fontSize = 13.sp
                 )

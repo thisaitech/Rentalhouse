@@ -10,7 +10,6 @@ import com.example.rentalhub.domain.repository.RentalRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import javax.inject.Inject
 
@@ -39,10 +38,19 @@ class ReportsViewModel @Inject constructor(
     val vacantCount: StateFlow<Int> = propertyRepository.getCountByStatus(PropertyStatus.VACANT)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
 
-    val totalHouses: StateFlow<Int> = propertyRepository.getCountByType(PropertyType.HOUSE)
+    val houseCount: StateFlow<Int> = propertyRepository.getCountByType(PropertyType.HOUSE)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
 
-    val totalShops: StateFlow<Int> = propertyRepository.getCountByType(PropertyType.SHOP)
+    val apartmentCount: StateFlow<Int> = propertyRepository.getCountByType(PropertyType.APARTMENT)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
+
+    val villaCount: StateFlow<Int> = propertyRepository.getCountByType(PropertyType.VILLA)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
+
+    val shopCount: StateFlow<Int> = propertyRepository.getCountByType(PropertyType.SHOP)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
+
+    val commercialCount: StateFlow<Int> = propertyRepository.getCountByType(PropertyType.COMMERCIAL)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
 
     val activeLeases: StateFlow<Int> = rentalRepository.getActiveCount()

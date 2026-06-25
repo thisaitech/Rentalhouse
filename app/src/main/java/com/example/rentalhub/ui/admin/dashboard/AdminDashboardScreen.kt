@@ -1,6 +1,7 @@
 package com.example.rentalhub.ui.admin.dashboard
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -14,7 +15,9 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -23,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.rentalhub.theme.*
+import com.example.rentalhub.domain.model.PropertyType
 import com.example.rentalhub.ui.components.PaymentCard
 import com.example.rentalhub.ui.components.RentDueAlertCard
 import com.example.rentalhub.ui.components.StatCard
@@ -37,16 +41,85 @@ import java.util.*
 fun AdminDashboardScreen(
     viewModel: AdminDashboardViewModel = hiltViewModel(),
     onPropertyClick: (Long) -> Unit,
-    onAddProperty: () -> Unit,
+    onAddProperty: (String) -> Unit = {},
     onAddTenant: () -> Unit,
     onManageLeases: () -> Unit,
     onPaymentClick: (Long) -> Unit,
     onViewAllPayments: () -> Unit,
-    onProfileClick: () -> Unit
+    onProfileClick: () -> Unit,
+    onTotalPropertiesClick: () -> Unit = {},
+    onOccupiedClick: () -> Unit = {},
+    onVacantClick: () -> Unit = {},
+    onCollectionsClick: () -> Unit = {}
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val dateFormat = SimpleDateFormat("dd MMM yyyy", Locale.getDefault())
     val currentDate = dateFormat.format(Date())
+    var showPropertyTypeDialog by remember { mutableStateOf(false) }
+    var showUnpaidRentDialog by remember { mutableStateOf(false) }
+    val unpaidCount = uiState.overdueAlerts.size
+
+    if (showUnpaidRentDialog) {
+        AlertDialog(
+            onDismissRequest = { showUnpaidRentDialog = false },
+            title = {
+                Text("Unpaid Rent ($unpaidCount)", color = TextPrimary, fontWeight = FontWeight.Bold)
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (uiState.overdueAlerts.isEmpty()) {
+                        Text("No unpaid rent at the moment.", color = TextMuted)
+                    } else {
+                        uiState.overdueAlerts.forEach { alert ->
+                            RentDueAlertCard(alert = alert)
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showUnpaidRentDialog = false }) {
+                    Text("Close", color = TextMuted)
+                }
+            },
+            dismissButton = null,
+            containerColor = SurfaceElevated
+        )
+    }
+
+    if (showPropertyTypeDialog) {
+        AlertDialog(
+            onDismissRequest = { showPropertyTypeDialog = false },
+            title = {
+                Text("Select Property Type", color = TextPrimary, fontWeight = FontWeight.Bold)
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    PropertyType.entries.forEach { propertyType ->
+                        TextButton(
+                            onClick = {
+                                showPropertyTypeDialog = false
+                                onAddProperty(propertyType.name)
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                propertyType.displayName(),
+                                color = Teal,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showPropertyTypeDialog = false }) {
+                    Text("Close", color = TextMuted)
+                }
+            },
+            dismissButton = null,
+            containerColor = SurfaceElevated
+        )
+    }
 
     Scaffold(
         topBar = {
@@ -60,9 +133,6 @@ fun AdminDashboardScreen(
                     )
                 },
                 actions = {
-                    IconButton(onClick = { /* Notifications */ }) {
-                        Icon(Icons.Default.Notifications, contentDescription = "Notifications", tint = TextPrimary)
-                    }
                     IconButton(onClick = onProfileClick) {
                         Icon(Icons.Default.AccountCircle, contentDescription = "Profile", tint = TextPrimary)
                     }
@@ -80,20 +150,21 @@ fun AdminDashboardScreen(
         ) {
             item {
                 SlideUpFadeIn(index = 0) {
-                    Column {
-                        Text(
-                            text = "Welcome back, Owner",
-                            style = MaterialTheme.typography.headlineSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = TextPrimary,
-                            modifier = Modifier.padding(top = 6.dp, bottom = 4.dp)
-                        )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 6.dp, bottom = UiDimens.sectionSpacing),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
                         Text(
                             text = currentDate,
                             style = MaterialTheme.typography.bodyMedium,
-                            color = TextMuted,
-                            modifier = Modifier.padding(bottom = UiDimens.sectionSpacing)
+                            color = TextMuted
                         )
+                        if (unpaidCount > 0) {
+                            UnpaidRentBadge(count = unpaidCount, onClick = { showUnpaidRentDialog = true })
+                        }
                     }
                 }
             }
@@ -115,7 +186,8 @@ fun AdminDashboardScreen(
                             value = "${uiState.stats.totalProperties}",
                             icon = Icons.Default.LocationCity,
                             gradientColors = listOf(BlueLight, Blue),
-                            compact = true
+                            compact = true,
+                            onClick = onTotalPropertiesClick
                         )
                     }
                     item {
@@ -124,7 +196,8 @@ fun AdminDashboardScreen(
                             value = "${uiState.stats.occupied}",
                             icon = Icons.Default.Home,
                             gradientColors = listOf(TealLight, Teal),
-                            compact = true
+                            compact = true,
+                            onClick = onOccupiedClick
                         )
                     }
                     item {
@@ -133,7 +206,8 @@ fun AdminDashboardScreen(
                             value = "${uiState.stats.vacant}",
                             icon = Icons.Default.HomeWork,
                             gradientColors = listOf(PurpleLight, Purple),
-                            compact = true
+                            compact = true,
+                            onClick = onVacantClick
                         )
                     }
                     item {
@@ -142,7 +216,8 @@ fun AdminDashboardScreen(
                             value = "₹${uiState.stats.monthlyCollections}",
                             icon = Icons.Default.CurrencyRupee,
                             gradientColors = listOf(AmberLight, Amber),
-                            compact = true
+                            compact = true,
+                            onClick = onCollectionsClick
                         )
                     }
                 }
@@ -229,7 +304,7 @@ fun AdminDashboardScreen(
                         .padding(vertical = UiDimens.sectionSpacing),
                     horizontalArrangement = Arrangement.SpaceEvenly
                 ) {
-                    QuickActionButton(icon = Icons.Default.AddHome, label = "Property", onClick = onAddProperty)
+                    QuickActionButton(icon = Icons.Default.AddHome, label = "Property", onClick = { showPropertyTypeDialog = true })
                     QuickActionButton(icon = Icons.Default.PersonAdd, label = "Tenant", onClick = onAddTenant)
                     QuickActionButton(icon = Icons.Default.Description, label = "Lease", onClick = onManageLeases)
                     QuickActionButton(icon = Icons.Default.Receipt, label = "Payment", onClick = onViewAllPayments)
@@ -270,6 +345,37 @@ fun AdminDashboardScreen(
             }
             
             item { Spacer(modifier = Modifier.height(16.dp)) }
+        }
+    }
+}
+
+@Composable
+fun UnpaidRentBadge(count: Int, onClick: () -> Unit) {
+    val interactionSource = remember { MutableInteractionSource() }
+    Surface(
+        modifier = Modifier
+            .clickable(interactionSource = interactionSource, indication = null, onClick = onClick)
+            .pressScaleEffect(interactionSource),
+        shape = RoundedCornerShape(20.dp),
+        color = Red.copy(alpha = 0.18f)
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Icon(
+                Icons.Default.Notifications,
+                contentDescription = "Unpaid rent",
+                tint = Red,
+                modifier = Modifier.size(16.dp)
+            )
+            Text(
+                text = "$count Unpaid",
+                style = MaterialTheme.typography.labelSmall,
+                color = Red,
+                fontWeight = FontWeight.Bold
+            )
         }
     }
 }

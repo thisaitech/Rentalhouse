@@ -32,7 +32,9 @@ import androidx.compose.material.icons.filled.People
 import com.example.rentalhub.ui.components.EmptyStateView
 import com.example.rentalhub.ui.components.GradientButton
 import com.example.rentalhub.ui.util.filterTenDigitMobile
+import com.example.rentalhub.ui.util.filterTwelveDigitAadhaar
 import com.example.rentalhub.ui.util.isValidTenDigitMobile
+import com.example.rentalhub.ui.util.isValidTwelveDigitAadhaar
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -214,6 +216,7 @@ fun AddEditCustomerScreen(
     var password by remember { mutableStateOf("") }
     var mobileError by remember { mutableStateOf<String?>(null) }
     var emergencyError by remember { mutableStateOf<String?>(null) }
+    var aadhaarError by remember { mutableStateOf<String?>(null) }
 
     val textFieldColors = OutlinedTextFieldDefaults.colors(
         focusedTextColor = Color.White,
@@ -269,8 +272,21 @@ fun AddEditCustomerScreen(
             OutlinedTextField(value = address, onValueChange = { address = it },
                 label = { Text("Residential Address") }, modifier = Modifier.fillMaxWidth(),
                 minLines = 2, colors = textFieldColors)
-            OutlinedTextField(value = aadhaar, onValueChange = { aadhaar = it },
-                label = { Text("Aadhaar Number") }, modifier = Modifier.fillMaxWidth(), colors = textFieldColors)
+            OutlinedTextField(
+                value = aadhaar,
+                onValueChange = {
+                    aadhaar = filterTwelveDigitAadhaar(it)
+                    aadhaarError = null
+                },
+                label = { Text("Aadhaar Number") },
+                placeholder = { Text("12-digit Aadhaar number") },
+                modifier = Modifier.fillMaxWidth(),
+                colors = textFieldColors,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                singleLine = true,
+                isError = aadhaarError != null,
+                supportingText = aadhaarError?.let { error -> { Text(error, color = Color.Red) } }
+            )
             OutlinedTextField(value = occupation, onValueChange = { occupation = it },
                 label = { Text("Occupation") }, modifier = Modifier.fillMaxWidth(), colors = textFieldColors)
             OutlinedTextField(
@@ -308,6 +324,10 @@ fun AddEditCustomerScreen(
                     }
                     if (emergency.isNotBlank() && !isValidTenDigitMobile(emergency)) {
                         emergencyError = "Enter a valid 10-digit mobile number"
+                        return@GradientButton
+                    }
+                    if (aadhaar.isNotBlank() && !isValidTwelveDigitAadhaar(aadhaar)) {
+                        aadhaarError = "Enter a valid 12-digit Aadhaar number"
                         return@GradientButton
                     }
                     if (name.isNotBlank()) {

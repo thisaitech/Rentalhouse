@@ -36,16 +36,44 @@ import com.example.rentalhub.ui.components.GradientButton
 fun PropertyListScreen(
     onPropertyClick: (Long) -> Unit,
     onAddProperty: () -> Unit,
+    initialStatusFilter: String = "ALL",
+    initialTypeFilter: String = "ALL",
     viewModel: PropertyViewModel = hiltViewModel()
 ) {
     val properties by viewModel.properties.collectAsStateWithLifecycle()
     val searchQuery by viewModel.searchQuery.collectAsStateWithLifecycle()
     val selectedType by viewModel.selectedType.collectAsStateWithLifecycle()
+    val selectedStatus by viewModel.selectedStatus.collectAsStateWithLifecycle()
+
+    LaunchedEffect(initialStatusFilter, initialTypeFilter) {
+        if (initialStatusFilter == "ALL" && initialTypeFilter == "ALL") {
+            viewModel.resetFilters()
+        } else {
+            viewModel.updateSelectedStatus(initialStatusFilter.takeIf { it != "ALL" })
+            viewModel.updateSelectedType(initialTypeFilter.takeIf { it != "ALL" })
+        }
+    }
+
+    val screenTitle = when {
+        selectedType != null && selectedType != "All" && selectedStatus != null -> {
+            val typeLabel = PropertyType.valueOf(selectedType!!).displayName()
+            val statusLabel = PropertyStatus.valueOf(selectedStatus!!).name.lowercase()
+                .replaceFirstChar { it.uppercase() }
+            "$statusLabel $typeLabel${if (typeLabel.endsWith("s", ignoreCase = true)) "" else "s"}"
+        }
+        selectedType != null && selectedType != "All" -> {
+            PropertyType.valueOf(selectedType!!).displayName() + " Properties"
+        }
+        selectedStatus == PropertyStatus.OCCUPIED.name -> "Occupied Properties"
+        selectedStatus == PropertyStatus.VACANT.name -> "Vacant Properties"
+        selectedStatus == PropertyStatus.MAINTENANCE.name -> "Under Maintenance"
+        else -> "All Properties"
+    }
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Properties", color = Color.White) },
+                title = { Text(screenTitle, color = Color.White) },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = DarkNavy)
             )
         },
@@ -71,11 +99,30 @@ fun PropertyListScreen(
             )
             
             Spacer(modifier = Modifier.height(16.dp))
+
+            val statuses = listOf("All") + PropertyStatus.values().map { it.name }
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(statuses) { status ->
+                    val isSelected = selectedStatus == status || (selectedStatus == null && status == "All")
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(if (isSelected) Teal else DarkSlate)
+                            .clickable { viewModel.updateSelectedStatus(if (status == "All") null else status) }
+                            .padding(horizontal = 16.dp, vertical = 8.dp)
+                    ) {
+                        Text(status, color = Color.White)
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
             
-            val types = listOf("All") + PropertyType.values().map { it.name }
+            val types = listOf("All") + PropertyType.entries.map { it.name }
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(types) { type ->
                     val isSelected = selectedType == type || (selectedType == null && type == "All")
+                    val label = if (type == "All") "All" else PropertyType.valueOf(type).displayName()
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(16.dp))
@@ -83,7 +130,7 @@ fun PropertyListScreen(
                             .clickable { viewModel.updateSelectedType(if (type == "All") null else type) }
                             .padding(horizontal = 16.dp, vertical = 8.dp)
                     ) {
-                        Text(type, color = Color.White)
+                        Text(label, color = Color.White)
                     }
                 }
             }
@@ -93,11 +140,36 @@ fun PropertyListScreen(
             if (properties.isEmpty()) {
                 EmptyStateView(
                     icon = Icons.Default.HomeWork,
-                    title = "No Properties Found",
-                    description = "Add your first property to start managing rentals"
+                    modifier = Modifier.weight(1f),
+                    title = when {
+                        selectedType != null && selectedType != "All" && selectedStatus != null -> {
+                            val typeLabel = PropertyType.valueOf(selectedType!!).displayName()
+                            "No ${selectedStatus!!.lowercase()} $typeLabel${if (typeLabel.endsWith("s", ignoreCase = true)) "" else "s"}"
+                        }
+                        selectedType != null && selectedType != "All" -> {
+                            "No ${PropertyType.valueOf(selectedType!!).displayName()} Properties"
+                        }
+                        selectedStatus == PropertyStatus.OCCUPIED.name -> "No Occupied Properties"
+                        selectedStatus == PropertyStatus.VACANT.name -> "No Vacant Properties"
+                        selectedStatus == PropertyStatus.MAINTENANCE.name -> "No Properties Under Maintenance"
+                        else -> "No Properties Found"
+                    },
+                    description = when {
+                        selectedType != null && selectedType != "All" && selectedStatus != null ->
+                            "No properties match the selected type and status."
+                        selectedType != null && selectedType != "All" ->
+                            "No properties of this type. Add a property or change the filter."
+                        selectedStatus == PropertyStatus.OCCUPIED.name -> "No properties are currently occupied"
+                        selectedStatus == PropertyStatus.VACANT.name -> "No vacant properties available"
+                        selectedStatus == PropertyStatus.MAINTENANCE.name -> "No properties are under maintenance"
+                        else -> "Add your first property to start managing rentals"
+                    }
                 )
             } else {
-                LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                LazyColumn(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
                     items(properties) { property ->
                         PropertyItem(property, onClick = { onPropertyClick(property.id) })
                     }
@@ -137,6 +209,8 @@ fun PropertyItem(property: Property, onClick: () -> Unit) {
             }
             Spacer(modifier = Modifier.height(8.dp))
             Text(property.address, color = Color.Gray)
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(property.type.displayName(), color = Color.Gray, style = MaterialTheme.typography.labelMedium)
             Spacer(modifier = Modifier.height(8.dp))
             Text("₹${property.monthlyRent}/month", color = Teal, fontWeight = FontWeight.Bold)
         }
@@ -153,8 +227,10 @@ fun PropertyDetailScreen(
     onManageUtilities: () -> Unit,
     viewModel: PropertyViewModel = hiltViewModel()
 ) {
-    val properties by viewModel.properties.collectAsStateWithLifecycle()
-    val property = properties.find { it.id == propertyId }
+    LaunchedEffect(propertyId) {
+        viewModel.loadPropertyDetail(propertyId)
+    }
+    val property by viewModel.detailProperty.collectAsStateWithLifecycle()
 
     Scaffold(
         topBar = {
@@ -177,20 +253,26 @@ fun PropertyDetailScreen(
             return@Scaffold
         }
 
+        val currentProperty = checkNotNull(property)
+
         Column(modifier = Modifier.fillMaxSize().padding(padding).padding(16.dp)) {
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(containerColor = DarkSlate)
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
-                    Text("Type: ${property.type.name}", color = Color.Gray)
+                    Text("Type: ${currentProperty.type.displayName()}", color = Color.Gray)
                     Spacer(modifier = Modifier.height(8.dp))
-                    Text("Address: ${property.address}", color = Color.White)
+                    Text("Address: ${currentProperty.address}", color = Color.White)
                     Spacer(modifier = Modifier.height(8.dp))
-                    Text("Status: ${property.status.name}", color = Teal)
+                    Text("Status: ${currentProperty.status.name}", color = when (currentProperty.status) {
+                        PropertyStatus.VACANT -> Teal
+                        PropertyStatus.OCCUPIED -> Color.Green
+                        PropertyStatus.MAINTENANCE -> Color.Red
+                    }, fontWeight = FontWeight.Bold)
                     Spacer(modifier = Modifier.height(16.dp))
-                    Text("Monthly Rent: ₹${property.monthlyRent}", color = Color.White)
-                    Text("Security Deposit: ₹${property.securityDeposit}", color = Color.White)
+                    Text("Monthly Rent: ₹${currentProperty.monthlyRent}", color = Color.White)
+                    Text("Security Deposit: ₹${currentProperty.securityDeposit}", color = Color.White)
                 }
             }
             Spacer(modifier = Modifier.height(24.dp))
@@ -219,19 +301,41 @@ fun PropertyDetailScreen(
 @Composable
 fun AddEditPropertyScreen(
     propertyId: Long?,
+    prefillType: String = PropertyType.HOUSE.name,
     onBack: () -> Unit,
     onSaved: () -> Unit,
     viewModel: PropertyViewModel = hiltViewModel()
 ) {
-    val properties by viewModel.properties.collectAsStateWithLifecycle()
-    val existingProperty = properties.find { it.id == propertyId }
+    LaunchedEffect(propertyId) {
+        if (propertyId != null) viewModel.loadPropertyDetail(propertyId)
+        else viewModel.clearPropertyDetail()
+    }
+    val existingProperty by viewModel.detailProperty.collectAsStateWithLifecycle()
 
-    var name by remember { mutableStateOf(existingProperty?.name ?: "") }
-    var address by remember { mutableStateOf(existingProperty?.address ?: "") }
-    var type by remember { mutableStateOf(existingProperty?.type?.name ?: PropertyType.HOUSE.name) }
-    var rent by remember { mutableStateOf(existingProperty?.monthlyRent?.toString() ?: "") }
-    var deposit by remember { mutableStateOf(existingProperty?.securityDeposit?.toString() ?: "") }
-    var status by remember { mutableStateOf(existingProperty?.status?.name ?: PropertyStatus.VACANT.name) }
+    var name by remember { mutableStateOf("") }
+    var address by remember { mutableStateOf("") }
+    var type by remember { mutableStateOf(PropertyType.HOUSE.name) }
+    var rent by remember { mutableStateOf("") }
+    var deposit by remember { mutableStateOf("") }
+    var status by remember { mutableStateOf(PropertyStatus.VACANT.name) }
+
+    LaunchedEffect(prefillType, propertyId) {
+        if (propertyId == null) {
+            type = prefillType
+        }
+    }
+
+    LaunchedEffect(existingProperty, propertyId) {
+        if (propertyId == null) return@LaunchedEffect
+        existingProperty?.let { prop ->
+            name = prop.name
+            address = prop.address
+            type = prop.type.name
+            rent = prop.monthlyRent.toString()
+            deposit = prop.securityDeposit.toString()
+            status = prop.status.name
+        }
+    }
 
     Scaffold(
         topBar = {
@@ -260,35 +364,20 @@ fun AddEditPropertyScreen(
                 colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White)
             )
             Spacer(modifier = Modifier.height(8.dp))
-            
-            var typeExpanded by remember { mutableStateOf(false) }
-            val typeOptions = listOf(PropertyType.HOUSE.name, PropertyType.SHOP.name)
-            
-            ExposedDropdownMenuBox(
-                expanded = typeExpanded,
-                onExpandedChange = { typeExpanded = !typeExpanded }
-            ) {
-                OutlinedTextField(
-                    value = type,
-                    onValueChange = {},
-                    readOnly = true,
-                    label = { Text("Property Type") },
-                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = typeExpanded) },
-                    colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White),
-                    modifier = Modifier.menuAnchor().fillMaxWidth()
-                )
-                ExposedDropdownMenu(
-                    expanded = typeExpanded,
-                    onDismissRequest = { typeExpanded = false }
-                ) {
-                    typeOptions.forEach { selectionOption ->
-                        DropdownMenuItem(
-                            text = { Text(selectionOption) },
-                            onClick = {
-                                type = selectionOption
-                                typeExpanded = false
-                            }
-                        )
+
+            Text("Property Type", color = Color.Gray, style = MaterialTheme.typography.labelMedium)
+            Spacer(modifier = Modifier.height(8.dp))
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(PropertyType.entries) { propertyType ->
+                    val isSelected = type == propertyType.name
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(if (isSelected) Teal else DarkSlate)
+                            .clickable { type = propertyType.name }
+                            .padding(horizontal = 16.dp, vertical = 8.dp)
+                    ) {
+                        Text(propertyType.displayName(), color = Color.White)
                     }
                 }
             }

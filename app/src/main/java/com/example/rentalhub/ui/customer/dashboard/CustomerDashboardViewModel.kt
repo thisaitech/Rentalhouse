@@ -13,6 +13,7 @@ import com.example.rentalhub.domain.repository.PaymentRepository
 import com.example.rentalhub.domain.repository.PropertyRepository
 import com.example.rentalhub.domain.repository.RentalRepository
 import com.example.rentalhub.domain.repository.UtilityRepository
+import com.example.rentalhub.domain.util.RentFineCalculator
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -172,35 +173,7 @@ class CustomerDashboardViewModel @Inject constructor(
         }
 
         val outstanding = unpaidCount * rental.monthlyRent
-
-        // Calculate fine: for each unpaid month, if past due date + grace period
-        var totalFine = 0.0
-        val fineCal = Calendar.getInstance()
-        val startCheckCal = Calendar.getInstance().apply {
-            set(Calendar.YEAR, startCal.get(Calendar.YEAR))
-            set(Calendar.MONTH, startCal.get(Calendar.MONTH))
-            set(Calendar.DAY_OF_MONTH, 1)
-        }
-
-        while (startCheckCal.before(nowCal) || (startCheckCal.get(Calendar.YEAR) == nowCal.get(Calendar.YEAR)
-                    && startCheckCal.get(Calendar.MONTH) == nowCal.get(Calendar.MONTH))
-        ) {
-            val monthKey = dateFormat.format(startCheckCal.time)
-            if (!paidMonths.contains(monthKey)) {
-                // Calculate fine days
-                fineCal.set(Calendar.YEAR, startCheckCal.get(Calendar.YEAR))
-                fineCal.set(Calendar.MONTH, startCheckCal.get(Calendar.MONTH))
-                fineCal.set(Calendar.DAY_OF_MONTH, minOf(rental.dueDay, fineCal.getActualMaximum(Calendar.DAY_OF_MONTH)))
-                fineCal.add(Calendar.DAY_OF_MONTH, rental.gracePeriodDays)
-
-                if (nowCal.after(fineCal)) {
-                    val diffMs = nowCal.timeInMillis - fineCal.timeInMillis
-                    val overdueDays = (diffMs / (1000 * 60 * 60 * 24)).toInt()
-                    totalFine += overdueDays * rental.finePerDay
-                }
-            }
-            startCheckCal.add(Calendar.MONTH, 1)
-        }
+        val totalFine = RentFineCalculator.calculateTotalFine(rental, payments)
 
         return Triple(outstanding, totalFine, unpaidCount)
     }

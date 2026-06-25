@@ -81,8 +81,9 @@ fun RentalNavHost(
                                 0 -> navController.navigate(AdminDashboardRoute) {
                                     popUpTo(AdminDashboardRoute) { inclusive = true }
                                 }
-                                1 -> navController.navigate(PropertyListRoute) {
+                                1 -> navController.navigate(PropertyListRoute(statusFilter = "ALL", typeFilter = "ALL")) {
                                     popUpTo(AdminDashboardRoute)
+                                    launchSingleTop = true
                                 }
                                 2 -> navController.navigate(CustomerListRoute) {
                                     popUpTo(AdminDashboardRoute)
@@ -168,7 +169,9 @@ fun RentalNavHost(
             composable<AdminDashboardRoute> {
                 AdminDashboardScreen(
                     onPropertyClick = { navController.navigate(PropertyDetailRoute(it)) },
-                    onAddProperty = { navController.navigate(AddEditPropertyRoute()) },
+                    onAddProperty = { type ->
+                        navController.navigate(AddEditPropertyRoute(prefillType = type))
+                    },
                     onAddTenant = { navController.navigate(AddEditCustomerRoute()) },
                     onManageLeases = { navController.navigate(RentalMappingListRoute) },
                     onPaymentClick = { navController.navigate(PaymentDetailRoute(it)) },
@@ -178,6 +181,30 @@ fun RentalNavHost(
                     },
                     onProfileClick = {
                         navController.navigate(AdminProfileRoute(loggedInUserId))
+                    },
+                    onTotalPropertiesClick = {
+                        selectedTab = 1
+                        navController.navigate(PropertyListRoute(statusFilter = "ALL")) {
+                            launchSingleTop = true
+                        }
+                    },
+                    onOccupiedClick = {
+                        selectedTab = 1
+                        navController.navigate(PropertyListRoute(statusFilter = "OCCUPIED")) {
+                            launchSingleTop = true
+                        }
+                    },
+                    onVacantClick = {
+                        selectedTab = 1
+                        navController.navigate(PropertyListRoute(statusFilter = "VACANT")) {
+                            launchSingleTop = true
+                        }
+                    },
+                    onCollectionsClick = {
+                        selectedTab = 3
+                        navController.navigate(PaymentListRoute) {
+                            launchSingleTop = true
+                        }
                     }
                 )
             }
@@ -190,10 +217,13 @@ fun RentalNavHost(
                 )
             }
 
-            composable<PropertyListRoute> {
+            composable<PropertyListRoute> { backStackEntry ->
+                val route = backStackEntry.toRoute<PropertyListRoute>()
                 PropertyListScreen(
                     onPropertyClick = { navController.navigate(PropertyDetailRoute(it)) },
-                    onAddProperty = { navController.navigate(AddEditPropertyRoute()) }
+                    onAddProperty = { navController.navigate(AddEditPropertyRoute()) },
+                    initialStatusFilter = route.statusFilter,
+                    initialTypeFilter = route.typeFilter
                 )
             }
 
@@ -213,6 +243,7 @@ fun RentalNavHost(
                 val safePropertyId = if (route.propertyId == -1L) null else route.propertyId
                 AddEditPropertyScreen(
                     propertyId = safePropertyId,
+                    prefillType = route.prefillType,
                     onBack = { navController.popBackStack() },
                     onSaved = { navController.popBackStack() }
                 )
@@ -309,7 +340,43 @@ fun RentalNavHost(
             }
 
             composable<ReportsRoute> {
-                ReportsScreen()
+                ReportsScreen(
+                    onTotalCollectionsClick = {
+                        selectedTab = 3
+                        navController.navigate(PaymentListRoute) { launchSingleTop = true }
+                    },
+                    onFineCollectionsClick = {
+                        selectedTab = 3
+                        navController.navigate(PaymentListRoute) { launchSingleTop = true }
+                    },
+                    onTotalPaymentsClick = {
+                        selectedTab = 3
+                        navController.navigate(PaymentListRoute) { launchSingleTop = true }
+                    },
+                    onActiveLeasesClick = { navController.navigate(RentalMappingListRoute) },
+                    onTotalPropertiesClick = {
+                        selectedTab = 1
+                        navController.navigate(PropertyListRoute(statusFilter = "ALL")) { launchSingleTop = true }
+                    },
+                    onOccupiedClick = {
+                        selectedTab = 1
+                        navController.navigate(PropertyListRoute(statusFilter = "OCCUPIED")) { launchSingleTop = true }
+                    },
+                    onVacantClick = {
+                        selectedTab = 1
+                        navController.navigate(PropertyListRoute(statusFilter = "VACANT")) { launchSingleTop = true }
+                    },
+                    onOccupancyRateClick = {
+                        selectedTab = 1
+                        navController.navigate(PropertyListRoute(statusFilter = "OCCUPIED")) { launchSingleTop = true }
+                    },
+                    onPropertyTypeClick = { type ->
+                        selectedTab = 1
+                        navController.navigate(
+                            PropertyListRoute(statusFilter = "ALL", typeFilter = type.name)
+                        ) { launchSingleTop = true }
+                    }
+                )
             }
 
             // ===== CUSTOMER SCREENS =====

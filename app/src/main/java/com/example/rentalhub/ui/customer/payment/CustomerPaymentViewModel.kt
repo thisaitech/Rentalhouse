@@ -9,6 +9,7 @@ import com.example.rentalhub.domain.model.RentalMapping
 import com.example.rentalhub.domain.repository.CustomerRepository
 import com.example.rentalhub.domain.repository.PaymentRepository
 import com.example.rentalhub.domain.repository.RentalRepository
+import com.example.rentalhub.domain.util.RentFineCalculator
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -118,24 +119,7 @@ class CustomerPaymentViewModel @Inject constructor(
             tempCal.add(Calendar.MONTH, 1)
         }
         val outstanding = unpaidCount * rental.monthlyRent
-        var totalFine = 0.0
-        val fineCal = Calendar.getInstance()
-        val checkCal = Calendar.getInstance().apply {
-            set(startCal.get(Calendar.YEAR), startCal.get(Calendar.MONTH), 1)
-        }
-        while (!checkCal.after(nowCal)) {
-            val monthKey = dateFormat.format(checkCal.time)
-            if (!paidMonths.contains(monthKey)) {
-                fineCal.set(checkCal.get(Calendar.YEAR), checkCal.get(Calendar.MONTH),
-                    minOf(rental.dueDay, checkCal.getActualMaximum(Calendar.DAY_OF_MONTH)))
-                fineCal.add(Calendar.DAY_OF_MONTH, rental.gracePeriodDays)
-                if (nowCal.after(fineCal)) {
-                    val overdueDays = ((nowCal.timeInMillis - fineCal.timeInMillis) / 86400000).toInt()
-                    totalFine += overdueDays * rental.finePerDay
-                }
-            }
-            checkCal.add(Calendar.MONTH, 1)
-        }
+        val totalFine = RentFineCalculator.calculateTotalFine(rental, payments)
         return Triple(outstanding, totalFine, unpaidCount)
     }
 }

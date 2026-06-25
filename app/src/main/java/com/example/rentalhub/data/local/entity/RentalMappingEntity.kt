@@ -16,8 +16,8 @@ data class RentalMappingEntity(
     @ColumnInfo(name = "property_id_ref") val propertyIdRef: Long,
     @ColumnInfo(name = "rent_start_date") val rentStartDate: Long,
     @ColumnInfo(name = "monthly_rent") val monthlyRent: Double,
-    @ColumnInfo(name = "due_day") val dueDay: Int = 1, // 1-31
-    @ColumnInfo(name = "grace_period_days") val gracePeriodDays: Int = 5,
+    @ColumnInfo(name = "due_day") val dueDay: Int = 5, // 1-31
+    @ColumnInfo(name = "grace_period_days") val gracePeriodDays: Int = 0,
     @ColumnInfo(name = "fine_per_day") val finePerDay: Double = 50.0,
     @ColumnInfo(name = "deposit_amount") val depositAmount: Double = 0.0,
     @ColumnInfo(name = "is_active") val isActive: Boolean = true,

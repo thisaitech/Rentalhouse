@@ -30,17 +30,17 @@ interface PropertyDao {
     @Query("SELECT COUNT(*) FROM properties WHERE status = 'VACANT'")
     fun countVacant(): Flow<Int>
 
-    @Query("SELECT COUNT(*) FROM properties WHERE type IN ('HOUSE', 'APARTMENT', 'VILLA')")
-    fun countHouses(): Flow<Int>
-
-    @Query("SELECT COUNT(*) FROM properties WHERE type IN ('SHOP', 'COMMERCIAL')")
-    fun countShops(): Flow<Int>
+    @Query("SELECT COUNT(*) FROM properties WHERE type = :type")
+    fun countByType(type: String): Flow<Int>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(property: PropertyEntity): Long
 
     @Update
     suspend fun update(property: PropertyEntity)
+
+    @Query("UPDATE properties SET status = :status, updated_at = :updatedAt WHERE id = :id")
+    suspend fun updateStatus(id: Long, status: String, updatedAt: Long = System.currentTimeMillis())
 
     @Delete
     suspend fun delete(property: PropertyEntity)

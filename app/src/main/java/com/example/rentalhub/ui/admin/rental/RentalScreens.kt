@@ -174,8 +174,8 @@ fun AddEditRentalScreen(
     var rent by remember { mutableStateOf(existing?.monthlyRent?.toString() ?: "") }
     var deposit by remember { mutableStateOf(existing?.depositAmount?.toString() ?: "") }
     var fine by remember { mutableStateOf(existing?.finePerDay?.toString() ?: "50") }
-    var dueDay by remember { mutableStateOf(existing?.dueDay?.toString() ?: "1") }
-    var gracePeriod by remember { mutableStateOf(existing?.gracePeriodDays?.toString() ?: "5") }
+    var dueDay by remember { mutableStateOf(existing?.dueDay?.toString() ?: "5") }
+    var gracePeriod by remember { mutableStateOf(existing?.gracePeriodDays?.toString() ?: "0") }
     var startDateMs by remember { mutableStateOf(existing?.rentStartDate ?: System.currentTimeMillis()) }
     var showDatePicker by remember { mutableStateOf(false) }
 
@@ -283,9 +283,10 @@ fun AddEditRentalScreen(
 
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedTextField(value = dueDay, onValueChange = { dueDay = it },
-                    label = { Text("Due Day (1-28)") }, modifier = Modifier.weight(1f), colors = textFieldColors)
+                    label = { Text("Due Day (5th)") }, modifier = Modifier.weight(1f), colors = textFieldColors)
                 OutlinedTextField(value = gracePeriod, onValueChange = { gracePeriod = it },
-                    label = { Text("Grace (days)") }, modifier = Modifier.weight(1f), colors = textFieldColors)
+                    label = { Text("Grace (days)") }, modifier = Modifier.weight(1f), colors = textFieldColors,
+                    supportingText = { Text("0 = late fee from 6th", color = Color.Gray, fontSize = 11.sp) })
             }
 
             OutlinedTextField(value = rent, onValueChange = { rent = it },
@@ -293,7 +294,7 @@ fun AddEditRentalScreen(
             OutlinedTextField(value = deposit, onValueChange = { deposit = it },
                 label = { Text("Security Deposit (₹)") }, modifier = Modifier.fillMaxWidth(), colors = textFieldColors)
             OutlinedTextField(value = fine, onValueChange = { fine = it },
-                label = { Text("Fine Per Day (₹)") }, modifier = Modifier.fillMaxWidth(), colors = textFieldColors)
+                label = { Text("Late Fee Per Day (₹50)") }, modifier = Modifier.fillMaxWidth(), colors = textFieldColors)
 
             Spacer(modifier = Modifier.height(8.dp))
             GradientButton(
@@ -306,8 +307,8 @@ fun AddEditRentalScreen(
                             propertyIdRef = selectedPropertyId!!,
                             rentStartDate = startDateMs,
                             monthlyRent = rent.toDoubleOrNull() ?: 0.0,
-                            dueDay = dueDay.toIntOrNull()?.coerceIn(1, 28) ?: 1,
-                            gracePeriodDays = gracePeriod.toIntOrNull() ?: 5,
+                            dueDay = dueDay.toIntOrNull()?.coerceIn(1, 28) ?: 5,
+                            gracePeriodDays = gracePeriod.toIntOrNull() ?: 0,
                             finePerDay = fine.toDoubleOrNull() ?: 50.0,
                             depositAmount = deposit.toDoubleOrNull() ?: 0.0,
                             isActive = true
