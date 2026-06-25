@@ -4,10 +4,12 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.rentalhub.domain.model.DashboardStats
 import com.example.rentalhub.domain.model.Payment
+import com.example.rentalhub.domain.model.RentDueAlert
 import com.example.rentalhub.domain.repository.PaymentRepository
 import com.example.rentalhub.domain.repository.CustomerRepository
 import com.example.rentalhub.domain.repository.RentalRepository
 import com.example.rentalhub.domain.usecase.GetDashboardStatsUseCase
+import com.example.rentalhub.domain.usecase.GetRentDueAlertsUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -27,12 +29,15 @@ data class DashboardUiState(
     val stats: DashboardStats = DashboardStats(),
     val recentPayments: List<Payment> = emptyList(),
     val recentPaymentDisplays: List<RecentPaymentDisplay> = emptyList(),
+    val overdueAlerts: List<RentDueAlert> = emptyList(),
+    val upcomingAlerts: List<RentDueAlert> = emptyList(),
     val isLoading: Boolean = true
 )
 
 @HiltViewModel
 class AdminDashboardViewModel @Inject constructor(
     private val getDashboardStatsUseCase: GetDashboardStatsUseCase,
+    private val getRentDueAlertsUseCase: GetRentDueAlertsUseCase,
     private val paymentRepository: PaymentRepository,
     private val rentalRepository: RentalRepository,
     private val customerRepository: CustomerRepository
@@ -47,6 +52,13 @@ class AdminDashboardViewModel @Inject constructor(
         viewModelScope.launch {
             getDashboardStatsUseCase().collect { stats ->
                 _uiState.update { it.copy(stats = stats) }
+            }
+        }
+        viewModelScope.launch {
+            getRentDueAlertsUseCase().collect { (overdue, upcoming) ->
+                _uiState.update {
+                    it.copy(overdueAlerts = overdue, upcomingAlerts = upcoming)
+                }
             }
         }
         viewModelScope.launch {

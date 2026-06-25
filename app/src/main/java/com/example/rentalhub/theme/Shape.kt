@@ -6,15 +6,14 @@ import androidx.compose.material3.Shapes
 import androidx.compose.ui.unit.dp
 
 val Shapes = Shapes(
-    small = RoundedCornerShape(8.dp),
-    medium = RoundedCornerShape(12.dp),
-    large = RoundedCornerShape(16.dp),
-    extraLarge = RoundedCornerShape(24.dp)
+    small = RoundedCornerShape(10.dp),
+    medium = RoundedCornerShape(14.dp),
+    large = RoundedCornerShape(18.dp),
+    extraLarge = RoundedCornerShape(28.dp)
 )
 
-// Named shape constants for semantic usage
-val CardShape = RoundedCornerShape(16.dp)
-val ButtonShape = RoundedCornerShape(12.dp)
+val CardShape = RoundedCornerShape(18.dp)
+val ButtonShape = RoundedCornerShape(14.dp)
 val BottomSheetShape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
 val CircularShape = CircleShape
 val SearchBarShape = RoundedCornerShape(24.dp)

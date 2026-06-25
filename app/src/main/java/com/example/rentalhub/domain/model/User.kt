@@ -9,6 +9,10 @@ data class User(
     val passwordHash: String,
     val role: UserRole,
     val customerId: Long? = null,
+    val displayName: String = "",
+    val email: String = "",
+    val phone: String = "",
+    val profileImagePath: String? = null,
     val createdAt: Long = System.currentTimeMillis()
 )
 

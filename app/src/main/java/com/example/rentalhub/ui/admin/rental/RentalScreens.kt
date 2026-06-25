@@ -23,6 +23,8 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.rentalhub.domain.model.RentalMapping
 import com.example.rentalhub.theme.*
+import androidx.compose.material.icons.filled.Description
+import com.example.rentalhub.ui.components.EmptyStateView
 import com.example.rentalhub.ui.components.GradientButton
 import java.text.SimpleDateFormat
 import java.util.*
@@ -32,6 +34,7 @@ import java.util.*
 fun RentalMappingScreen(
     onAddMapping: () -> Unit,
     onMappingClick: (Long) -> Unit,
+    onBack: () -> Unit,
     viewModel: RentalViewModel = hiltViewModel()
 ) {
     val mappings by viewModel.mappings.collectAsStateWithLifecycle()
@@ -42,6 +45,11 @@ fun RentalMappingScreen(
         topBar = {
             TopAppBar(
                 title = { Text("Rental Leases", color = Color.White) },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.Default.ArrowBack, contentDescription = "Back", tint = Color.White)
+                    }
+                },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = DarkNavy)
             )
         },
@@ -54,13 +62,11 @@ fun RentalMappingScreen(
     ) { padding ->
         Column(modifier = Modifier.fillMaxSize().padding(padding).padding(16.dp)) {
             if (mappings.isEmpty()) {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("No leases found", color = Color.Gray, fontSize = 16.sp)
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Text("Tap + to create a new lease", color = TextMuted, fontSize = 13.sp)
-                    }
-                }
+                EmptyStateView(
+                    icon = Icons.Default.Description,
+                    title = "No Leases Found",
+                    description = "Tap + to create a lease between a tenant and property"
+                )
             } else {
                 val active = mappings.filter { it.isActive }
                 val inactive = mappings.filter { !it.isActive }

@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.rentalhub.theme.*
+import com.example.rentalhub.ui.components.EmptyStateView
 import com.example.rentalhub.ui.components.GradientButton
 import java.text.SimpleDateFormat
 import java.util.*
@@ -52,14 +53,12 @@ fun CustomerPaymentScreen(
         }
 
         if (state.rentalMapping == null) {
-            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(Icons.Default.Home, contentDescription = null, tint = TextMuted, modifier = Modifier.size(64.dp))
-                    Spacer(modifier = Modifier.height(16.dp))
-                    Text("No active lease found", color = TextMuted, fontSize = 16.sp)
-                    Text("Contact admin to set up your rental.", color = TextMuted, fontSize = 13.sp, textAlign = TextAlign.Center)
-                }
-            }
+            EmptyStateView(
+                modifier = Modifier.padding(padding),
+                icon = Icons.Default.Home,
+                title = "No Active Lease",
+                description = "Contact the owner to set up your rental before making payments"
+            )
             return@Scaffold
         }
 

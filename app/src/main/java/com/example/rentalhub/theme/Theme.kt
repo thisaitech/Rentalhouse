@@ -35,7 +35,7 @@ private val RentalHubDarkColorScheme = darkColorScheme(
     background = DarkNavy,
     onBackground = TextPrimary,
 
-    surface = DarkSlate,
+    surface = SurfaceElevated,
     onSurface = TextPrimary,
     surfaceVariant = Slate,
     onSurfaceVariant = TextSecondary,

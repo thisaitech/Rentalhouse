@@ -26,7 +26,13 @@ import com.example.rentalhub.theme.DarkSlate
 import com.example.rentalhub.theme.Teal
 import com.example.rentalhub.theme.TextMuted
 import com.example.rentalhub.theme.TextPrimary
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.filled.People
+import com.example.rentalhub.ui.components.EmptyStateView
 import com.example.rentalhub.ui.components.GradientButton
+import com.example.rentalhub.ui.util.filterTenDigitMobile
+import com.example.rentalhub.ui.util.isValidTenDigitMobile
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -67,9 +73,11 @@ fun CustomerListScreen(
             )
             Spacer(modifier = Modifier.height(16.dp))
             if (customers.isEmpty()) {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text("No tenants found", color = Color.Gray)
-                }
+                EmptyStateView(
+                    icon = Icons.Default.People,
+                    title = "No Tenants Found",
+                    description = "Add a tenant to create leases and collect rent"
+                )
             } else {
                 LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     items(customers) { customer ->
@@ -204,6 +212,8 @@ fun AddEditCustomerScreen(
     var emergency by remember { mutableStateOf(existingCustomer?.emergencyContact ?: "") }
     var username by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
+    var mobileError by remember { mutableStateOf<String?>(null) }
+    var emergencyError by remember { mutableStateOf<String?>(null) }
 
     val textFieldColors = OutlinedTextFieldDefaults.colors(
         focusedTextColor = Color.White,
@@ -239,8 +249,21 @@ fun AddEditCustomerScreen(
             Text("Personal Details", color = Teal, fontWeight = FontWeight.Bold, fontSize = 14.sp)
             OutlinedTextField(value = name, onValueChange = { name = it },
                 label = { Text("Full Name *") }, modifier = Modifier.fillMaxWidth(), colors = textFieldColors)
-            OutlinedTextField(value = mobile, onValueChange = { mobile = it },
-                label = { Text("Mobile Number *") }, modifier = Modifier.fillMaxWidth(), colors = textFieldColors)
+            OutlinedTextField(
+                value = mobile,
+                onValueChange = {
+                    mobile = filterTenDigitMobile(it)
+                    mobileError = null
+                },
+                label = { Text("Mobile Number *") },
+                placeholder = { Text("10-digit mobile number") },
+                modifier = Modifier.fillMaxWidth(),
+                colors = textFieldColors,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                singleLine = true,
+                isError = mobileError != null,
+                supportingText = mobileError?.let { error -> { Text(error, color = Color.Red) } }
+            )
             OutlinedTextField(value = email, onValueChange = { email = it },
                 label = { Text("Email Address") }, modifier = Modifier.fillMaxWidth(), colors = textFieldColors)
             OutlinedTextField(value = address, onValueChange = { address = it },
@@ -250,8 +273,21 @@ fun AddEditCustomerScreen(
                 label = { Text("Aadhaar Number") }, modifier = Modifier.fillMaxWidth(), colors = textFieldColors)
             OutlinedTextField(value = occupation, onValueChange = { occupation = it },
                 label = { Text("Occupation") }, modifier = Modifier.fillMaxWidth(), colors = textFieldColors)
-            OutlinedTextField(value = emergency, onValueChange = { emergency = it },
-                label = { Text("Emergency Contact") }, modifier = Modifier.fillMaxWidth(), colors = textFieldColors)
+            OutlinedTextField(
+                value = emergency,
+                onValueChange = {
+                    emergency = filterTenDigitMobile(it)
+                    emergencyError = null
+                },
+                label = { Text("Emergency Contact") },
+                placeholder = { Text("10-digit mobile number") },
+                modifier = Modifier.fillMaxWidth(),
+                colors = textFieldColors,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                singleLine = true,
+                isError = emergencyError != null,
+                supportingText = emergencyError?.let { error -> { Text(error, color = Color.Red) } }
+            )
 
             if (customerId == null) {
                 Spacer(modifier = Modifier.height(8.dp))
@@ -266,7 +302,15 @@ fun AddEditCustomerScreen(
             GradientButton(
                 text = if (customerId == null) "Create Tenant" else "Save Changes",
                 onClick = {
-                    if (name.isNotBlank() && mobile.isNotBlank()) {
+                    if (!isValidTenDigitMobile(mobile)) {
+                        mobileError = "Enter a valid 10-digit mobile number"
+                        return@GradientButton
+                    }
+                    if (emergency.isNotBlank() && !isValidTenDigitMobile(emergency)) {
+                        emergencyError = "Enter a valid 10-digit mobile number"
+                        return@GradientButton
+                    }
+                    if (name.isNotBlank()) {
                         val cust = Customer(
                             id = customerId ?: 0,
                             name = name, mobile = mobile, email = email,

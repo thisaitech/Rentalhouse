@@ -2,16 +2,12 @@ package com.example.rentalhub.theme
 
 import androidx.compose.material3.Typography
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
-// Using default SansSerif as fallback for Inter font family
-val InterFontFamily = FontFamily.SansSerif
-
 val Typography = Typography(
     displayLarge = TextStyle(
-        fontFamily = InterFontFamily,
+        fontFamily = PoppinsFontFamily,
         fontWeight = FontWeight.Bold,
         fontSize = 57.sp,
         lineHeight = 64.sp,
@@ -19,7 +15,7 @@ val Typography = Typography(
         color = TextPrimary
     ),
     displayMedium = TextStyle(
-        fontFamily = InterFontFamily,
+        fontFamily = PoppinsFontFamily,
         fontWeight = FontWeight.Bold,
         fontSize = 45.sp,
         lineHeight = 52.sp,
@@ -27,7 +23,7 @@ val Typography = Typography(
         color = TextPrimary
     ),
     displaySmall = TextStyle(
-        fontFamily = InterFontFamily,
+        fontFamily = PoppinsFontFamily,
         fontWeight = FontWeight.SemiBold,
         fontSize = 36.sp,
         lineHeight = 44.sp,
@@ -35,7 +31,7 @@ val Typography = Typography(
         color = TextPrimary
     ),
     headlineLarge = TextStyle(
-        fontFamily = InterFontFamily,
+        fontFamily = PoppinsFontFamily,
         fontWeight = FontWeight.Bold,
         fontSize = 32.sp,
         lineHeight = 40.sp,
@@ -43,7 +39,7 @@ val Typography = Typography(
         color = TextPrimary
     ),
     headlineMedium = TextStyle(
-        fontFamily = InterFontFamily,
+        fontFamily = PoppinsFontFamily,
         fontWeight = FontWeight.SemiBold,
         fontSize = 28.sp,
         lineHeight = 36.sp,
@@ -51,7 +47,7 @@ val Typography = Typography(
         color = TextPrimary
     ),
     headlineSmall = TextStyle(
-        fontFamily = InterFontFamily,
+        fontFamily = PoppinsFontFamily,
         fontWeight = FontWeight.SemiBold,
         fontSize = 24.sp,
         lineHeight = 32.sp,
@@ -59,7 +55,7 @@ val Typography = Typography(
         color = TextPrimary
     ),
     titleLarge = TextStyle(
-        fontFamily = InterFontFamily,
+        fontFamily = PoppinsFontFamily,
         fontWeight = FontWeight.SemiBold,
         fontSize = 22.sp,
         lineHeight = 28.sp,
@@ -67,7 +63,7 @@ val Typography = Typography(
         color = TextPrimary
     ),
     titleMedium = TextStyle(
-        fontFamily = InterFontFamily,
+        fontFamily = PoppinsFontFamily,
         fontWeight = FontWeight.Medium,
         fontSize = 16.sp,
         lineHeight = 24.sp,
@@ -75,7 +71,7 @@ val Typography = Typography(
         color = TextPrimary
     ),
     titleSmall = TextStyle(
-        fontFamily = InterFontFamily,
+        fontFamily = PoppinsFontFamily,
         fontWeight = FontWeight.Medium,
         fontSize = 14.sp,
         lineHeight = 20.sp,
@@ -83,7 +79,7 @@ val Typography = Typography(
         color = TextPrimary
     ),
     bodyLarge = TextStyle(
-        fontFamily = InterFontFamily,
+        fontFamily = PoppinsFontFamily,
         fontWeight = FontWeight.Normal,
         fontSize = 16.sp,
         lineHeight = 24.sp,
@@ -91,7 +87,7 @@ val Typography = Typography(
         color = TextSecondary
     ),
     bodyMedium = TextStyle(
-        fontFamily = InterFontFamily,
+        fontFamily = PoppinsFontFamily,
         fontWeight = FontWeight.Normal,
         fontSize = 14.sp,
         lineHeight = 20.sp,
@@ -99,7 +95,7 @@ val Typography = Typography(
         color = TextSecondary
     ),
     bodySmall = TextStyle(
-        fontFamily = InterFontFamily,
+        fontFamily = PoppinsFontFamily,
         fontWeight = FontWeight.Normal,
         fontSize = 12.sp,
         lineHeight = 16.sp,
@@ -107,7 +103,7 @@ val Typography = Typography(
         color = TextMuted
     ),
     labelLarge = TextStyle(
-        fontFamily = InterFontFamily,
+        fontFamily = PoppinsFontFamily,
         fontWeight = FontWeight.SemiBold,
         fontSize = 14.sp,
         lineHeight = 20.sp,
@@ -115,7 +111,7 @@ val Typography = Typography(
         color = TextPrimary
     ),
     labelMedium = TextStyle(
-        fontFamily = InterFontFamily,
+        fontFamily = PoppinsFontFamily,
         fontWeight = FontWeight.Medium,
         fontSize = 12.sp,
         lineHeight = 16.sp,
@@ -123,7 +119,7 @@ val Typography = Typography(
         color = TextSecondary
     ),
     labelSmall = TextStyle(
-        fontFamily = InterFontFamily,
+        fontFamily = PoppinsFontFamily,
         fontWeight = FontWeight.Medium,
         fontSize = 11.sp,
         lineHeight = 16.sp,

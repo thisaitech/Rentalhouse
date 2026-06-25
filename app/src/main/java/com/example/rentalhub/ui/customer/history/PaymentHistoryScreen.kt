@@ -23,6 +23,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.rentalhub.domain.model.Payment
 import com.example.rentalhub.domain.model.PaymentStatus
 import com.example.rentalhub.theme.*
+import com.example.rentalhub.ui.components.EmptyStateView
 import java.text.SimpleDateFormat
 import java.util.*
 
@@ -47,14 +48,12 @@ fun PaymentHistoryScreen(
         containerColor = DarkNavy
     ) { padding ->
         if (payments.isEmpty()) {
-            Box(modifier = Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(Icons.Default.Receipt, contentDescription = null, tint = TextMuted, modifier = Modifier.size(64.dp))
-                    Spacer(modifier = Modifier.height(16.dp))
-                    Text("No payment history", color = TextMuted, fontSize = 16.sp)
-                    Text("Your past payments will appear here", color = TextMuted, fontSize = 13.sp)
-                }
-            }
+            EmptyStateView(
+                modifier = Modifier.padding(padding),
+                icon = Icons.Default.Receipt,
+                title = "No Payment History",
+                description = "Your past payments will appear here once recorded"
+            )
         } else {
             LazyColumn(
                 modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp),

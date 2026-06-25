@@ -2,10 +2,26 @@ package com.example.rentalhub.ui.components
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
-import androidx.compose.material3.*
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import com.example.rentalhub.theme.DarkNavy
-import com.example.rentalhub.theme.Teal
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.example.rentalhub.theme.*
+
+private data class BottomNavTab(
+    val icon: ImageVector,
+    val label: String,
+    val color: Color
+)
 
 @Composable
 fun RentalBottomBar(
@@ -13,65 +29,59 @@ fun RentalBottomBar(
     onTabSelected: (Int) -> Unit,
     isAdmin: Boolean
 ) {
+    val tabs = if (isAdmin) {
+        listOf(
+            BottomNavTab(Icons.Default.Dashboard, "Home", BlueLight),
+            BottomNavTab(Icons.Default.HomeWork, "Property", Amber),
+            BottomNavTab(Icons.Default.People, "Tenants", PurpleLight),
+            BottomNavTab(Icons.Default.Receipt, "Payments", Green),
+            BottomNavTab(Icons.Default.Analytics, "Reports", Pink)
+        )
+    } else {
+        listOf(
+            BottomNavTab(Icons.Default.Dashboard, "Home", BlueLight),
+            BottomNavTab(Icons.Default.WaterDrop, "Utilities", TealLight),
+            BottomNavTab(Icons.Default.Payment, "Pay", Green),
+            BottomNavTab(Icons.Default.History, "History", Amber)
+        )
+    }
+
     NavigationBar(
+        modifier = Modifier.shadow(12.dp, BottomBarShape),
         containerColor = DarkNavy,
-        contentColor = Teal
+        contentColor = TextMuted,
+        tonalElevation = 0.dp
     ) {
-        if (isAdmin) {
+        tabs.forEachIndexed { index, tab ->
+            val selected = selectedTab == index
+            val iconTint = if (selected) tab.color else tab.color.copy(alpha = 0.55f)
+
             NavigationBarItem(
-                icon = { Icon(Icons.Default.Dashboard, contentDescription = "Home") },
-                label = { Text("Home") },
-                selected = selectedTab == 0,
-                onClick = { onTabSelected(0) }
-            )
-            NavigationBarItem(
-                icon = { Icon(Icons.Default.HomeWork, contentDescription = "Properties") },
-                label = { Text("Properties") },
-                selected = selectedTab == 1,
-                onClick = { onTabSelected(1) }
-            )
-            NavigationBarItem(
-                icon = { Icon(Icons.Default.People, contentDescription = "Tenants") },
-                label = { Text("Tenants") },
-                selected = selectedTab == 2,
-                onClick = { onTabSelected(2) }
-            )
-            NavigationBarItem(
-                icon = { Icon(Icons.Default.Receipt, contentDescription = "Payments") },
-                label = { Text("Payments") },
-                selected = selectedTab == 3,
-                onClick = { onTabSelected(3) }
-            )
-            NavigationBarItem(
-                icon = { Icon(Icons.Default.Analytics, contentDescription = "Reports") },
-                label = { Text("Reports") },
-                selected = selectedTab == 4,
-                onClick = { onTabSelected(4) }
-            )
-        } else {
-            NavigationBarItem(
-                icon = { Icon(Icons.Default.Dashboard, contentDescription = "Home") },
-                label = { Text("Home") },
-                selected = selectedTab == 0,
-                onClick = { onTabSelected(0) }
-            )
-            NavigationBarItem(
-                icon = { Icon(Icons.Default.WaterDrop, contentDescription = "Utilities") },
-                label = { Text("Utilities") },
-                selected = selectedTab == 1,
-                onClick = { onTabSelected(1) }
-            )
-            NavigationBarItem(
-                icon = { Icon(Icons.Default.Payment, contentDescription = "Pay") },
-                label = { Text("Pay") },
-                selected = selectedTab == 2,
-                onClick = { onTabSelected(2) }
-            )
-            NavigationBarItem(
-                icon = { Icon(Icons.Default.History, contentDescription = "History") },
-                label = { Text("History") },
-                selected = selectedTab == 3,
-                onClick = { onTabSelected(3) }
+                icon = {
+                    Icon(
+                        imageVector = tab.icon,
+                        contentDescription = tab.label,
+                        tint = iconTint
+                    )
+                },
+                label = {
+                    Text(
+                        text = tab.label,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Clip,
+                        style = MaterialTheme.typography.labelSmall
+                    )
+                },
+                selected = selected,
+                onClick = { onTabSelected(index) },
+                colors = NavigationBarItemDefaults.colors(
+                    selectedIconColor = tab.color,
+                    selectedTextColor = tab.color,
+                    unselectedIconColor = tab.color.copy(alpha = 0.55f),
+                    unselectedTextColor = TextMuted,
+                    indicatorColor = tab.color.copy(alpha = 0.18f)
+                )
             )
         }
     }

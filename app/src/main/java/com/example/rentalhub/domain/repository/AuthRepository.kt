@@ -37,4 +37,12 @@ interface AuthRepository {
     fun getAllUsers(): Flow<List<User>>
 
     suspend fun deleteUser(id: Long)
+
+    suspend fun updateUserProfile(
+        userId: Long,
+        displayName: String,
+        email: String,
+        phone: String,
+        profileImagePath: String?
+    )
 }

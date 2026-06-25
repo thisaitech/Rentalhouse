@@ -17,6 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -26,6 +27,8 @@ import com.example.rentalhub.domain.model.PropertyType
 import com.example.rentalhub.theme.DarkNavy
 import com.example.rentalhub.theme.DarkSlate
 import com.example.rentalhub.theme.Teal
+import androidx.compose.material.icons.filled.HomeWork
+import com.example.rentalhub.ui.components.EmptyStateView
 import com.example.rentalhub.ui.components.GradientButton
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -88,9 +91,11 @@ fun PropertyListScreen(
             Spacer(modifier = Modifier.height(16.dp))
             
             if (properties.isEmpty()) {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text("No properties found", color = Color.Gray)
-                }
+                EmptyStateView(
+                    icon = Icons.Default.HomeWork,
+                    title = "No Properties Found",
+                    description = "Add your first property to start managing rentals"
+                )
             } else {
                 LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     items(properties) { property ->
@@ -111,7 +116,15 @@ fun PropertyItem(property: Property, onClick: () -> Unit) {
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(property.name, color = Color.White, fontWeight = FontWeight.Bold)
+                Text(
+                    text = property.name,
+                    color = Color.White,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
                 Text(
                     property.status.name,
                     color = when(property.status) {

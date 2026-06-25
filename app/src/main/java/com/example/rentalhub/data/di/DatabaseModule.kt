@@ -31,13 +31,30 @@ object DatabaseModule {
         )
             .fallbackToDestructiveMigration()
             .addCallback(object : androidx.room.RoomDatabase.Callback() {
+                // SHA-256 hash of "admin123"
+                private val adminPasswordHash =
+                    "240be518fabd2724ddb6f04eeb1da5967448d7e831c08c8fa822809f74c720a9"
+
+                private fun seedDefaultAdminIfNeeded(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                    val cursor = db.query("SELECT id FROM users WHERE username = 'admin' LIMIT 1")
+                    val adminExists = cursor.moveToFirst()
+                    cursor.close()
+                    if (!adminExists) {
+                        db.execSQL(
+                            "INSERT INTO users (username, password_hash, role, customer_id, created_at) " +
+                                "VALUES ('admin', '$adminPasswordHash', 'ADMIN', NULL, ${System.currentTimeMillis()})"
+                        )
+                    }
+                }
+
                 override fun onCreate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
                     super.onCreate(db)
-                    // SHA-256 hash of "admin123"
-                    val adminPasswordHash = "240be518fabd2724ddb6f04eeb1da5967448d7e831c08c8fa822809f74c720a9"
-                    db.execSQL(
-                        "INSERT INTO users (username, password_hash, role, customer_id, created_at) VALUES ('admin', '$adminPasswordHash', 'ADMIN', NULL, ${System.currentTimeMillis()})"
-                    )
+                    seedDefaultAdminIfNeeded(db)
+                }
+
+                override fun onOpen(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                    super.onOpen(db)
+                    seedDefaultAdminIfNeeded(db)
                 }
             })
             .build()

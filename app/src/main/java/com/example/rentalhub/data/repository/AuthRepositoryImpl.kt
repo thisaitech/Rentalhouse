@@ -90,6 +90,24 @@ class AuthRepositoryImpl @Inject constructor(
     override suspend fun deleteUser(id: Long) {
         userDao.deleteById(id)
     }
+
+    override suspend fun updateUserProfile(
+        userId: Long,
+        displayName: String,
+        email: String,
+        phone: String,
+        profileImagePath: String?
+    ) {
+        val user = userDao.getById(userId).firstOrNull() ?: return
+        userDao.update(
+            user.copy(
+                displayName = displayName,
+                email = email,
+                phone = phone,
+                profileImagePath = profileImagePath
+            )
+        )
+    }
 }
 
 // ---- Mapping Extensions ----
@@ -100,6 +118,10 @@ internal fun UserEntity.toDomain(): User = User(
     passwordHash = passwordHash,
     role = UserRole.fromString(role),
     customerId = customerId,
+    displayName = displayName,
+    email = email,
+    phone = phone,
+    profileImagePath = profileImagePath,
     createdAt = createdAt
 )
 
@@ -109,5 +131,9 @@ internal fun User.toEntity(): UserEntity = UserEntity(
     passwordHash = passwordHash,
     role = role.name,
     customerId = customerId,
+    displayName = displayName,
+    email = email,
+    phone = phone,
+    profileImagePath = profileImagePath,
     createdAt = createdAt
 )

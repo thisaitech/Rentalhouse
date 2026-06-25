@@ -33,7 +33,7 @@ class LoginViewModel @Inject constructor(
     val uiState: StateFlow<LoginUiState> = _uiState.asStateFlow()
 
     fun onUsernameChange(username: String) {
-        _uiState.update { it.copy(username = username, errorMessage = null) }
+        _uiState.update { it.copy(username = username.trim(), errorMessage = null) }
     }
 
     fun onPasswordChange(password: String) {
@@ -63,7 +63,9 @@ class LoginViewModel @Inject constructor(
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, errorMessage = null) }
             try {
-                val user = authRepository.login(state.username, state.password)
+                val username = state.username.trim()
+                val password = state.password.trim()
+                val user = authRepository.login(username, password)
                 if (user != null) {
                     if (user.role == state.selectedRole) {
                         _uiState.update {
@@ -78,7 +80,7 @@ class LoginViewModel @Inject constructor(
                         _uiState.update {
                             it.copy(
                                 isLoading = false,
-                                errorMessage = "You don't have ${state.selectedRole.name.lowercase()} access"
+                                errorMessage = "You don't have ${roleAccessLabel(state.selectedRole)} access"
                             )
                         }
                     }
@@ -103,5 +105,10 @@ class LoginViewModel @Inject constructor(
 
     fun resetLoginState() {
         _uiState.update { it.copy(isLoggedIn = false, userRole = null) }
+    }
+
+    private fun roleAccessLabel(role: UserRole): String = when (role) {
+        UserRole.ADMIN -> "owner"
+        UserRole.CUSTOMER -> "tenant"
     }
 }

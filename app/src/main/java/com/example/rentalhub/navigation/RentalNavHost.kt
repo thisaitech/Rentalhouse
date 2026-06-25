@@ -1,6 +1,7 @@
 package com.example.rentalhub.navigation
 
 import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -32,6 +33,7 @@ import com.example.rentalhub.ui.admin.property.PropertyDetailScreen
 import com.example.rentalhub.ui.admin.property.PropertyListScreen
 import com.example.rentalhub.ui.admin.rental.AddEditRentalScreen
 import com.example.rentalhub.ui.admin.rental.RentalMappingScreen
+import com.example.rentalhub.ui.admin.profile.AdminProfileScreen
 import com.example.rentalhub.ui.admin.reports.ReportsScreen
 import com.example.rentalhub.ui.admin.utility.AddUtilityScreen
 import com.example.rentalhub.ui.admin.utility.UtilityManagementScreen
@@ -64,6 +66,7 @@ fun RentalNavHost(
         currentRoute != null && !currentRoute.contains("Login") && !currentRoute.contains("Splash")
                 && !currentRoute.contains("AddEdit") && !currentRoute.contains("Detail")
                 && !currentRoute.contains("Gateway") && !currentRoute.contains("Receipt")
+                && !currentRoute.contains("Profile")
     }
 
     Scaffold(
@@ -117,24 +120,28 @@ fun RentalNavHost(
             startDestination = LoginRoute,
             modifier = Modifier.padding(paddingValues),
             enterTransition = {
-                fadeIn(animationSpec = tween(300)) + slideIntoContainer(
-                    AnimatedContentTransitionScope.SlideDirection.Start, tween(300)
-                )
+                fadeIn(animationSpec = tween(380, easing = FastOutSlowInEasing)) + slideIntoContainer(
+                    AnimatedContentTransitionScope.SlideDirection.Start,
+                    tween(380, easing = FastOutSlowInEasing)
+                ) { fullWidth -> fullWidth / 8 }
             },
             exitTransition = {
-                fadeOut(animationSpec = tween(300)) + slideOutOfContainer(
-                    AnimatedContentTransitionScope.SlideDirection.Start, tween(300)
-                )
+                fadeOut(animationSpec = tween(280, easing = FastOutSlowInEasing)) + slideOutOfContainer(
+                    AnimatedContentTransitionScope.SlideDirection.Start,
+                    tween(280, easing = FastOutSlowInEasing)
+                ) { fullWidth -> fullWidth / 8 }
             },
             popEnterTransition = {
-                fadeIn(animationSpec = tween(300)) + slideIntoContainer(
-                    AnimatedContentTransitionScope.SlideDirection.End, tween(300)
-                )
+                fadeIn(animationSpec = tween(380, easing = FastOutSlowInEasing)) + slideIntoContainer(
+                    AnimatedContentTransitionScope.SlideDirection.End,
+                    tween(380, easing = FastOutSlowInEasing)
+                ) { fullWidth -> fullWidth / 8 }
             },
             popExitTransition = {
-                fadeOut(animationSpec = tween(300)) + slideOutOfContainer(
-                    AnimatedContentTransitionScope.SlideDirection.End, tween(300)
-                )
+                fadeOut(animationSpec = tween(280, easing = FastOutSlowInEasing)) + slideOutOfContainer(
+                    AnimatedContentTransitionScope.SlideDirection.End,
+                    tween(280, easing = FastOutSlowInEasing)
+                ) { fullWidth -> fullWidth / 8 }
             }
         ) {
             // ===== AUTH =====
@@ -168,7 +175,18 @@ fun RentalNavHost(
                     onViewAllPayments = {
                         selectedTab = 3
                         navController.navigate(PaymentListRoute)
+                    },
+                    onProfileClick = {
+                        navController.navigate(AdminProfileRoute(loggedInUserId))
                     }
+                )
+            }
+
+            composable<AdminProfileRoute> { backStackEntry ->
+                val route = backStackEntry.toRoute<AdminProfileRoute>()
+                AdminProfileScreen(
+                    userId = route.userId,
+                    onBack = { navController.popBackStack() }
                 )
             }
 
@@ -230,7 +248,8 @@ fun RentalNavHost(
             composable<RentalMappingListRoute> {
                 RentalMappingScreen(
                     onAddMapping = { navController.navigate(AddEditRentalRoute()) },
-                    onMappingClick = { navController.navigate(AddEditRentalRoute(it)) }
+                    onMappingClick = { navController.navigate(AddEditRentalRoute(it)) },
+                    onBack = { navController.popBackStack() }
                 )
             }
 
@@ -264,7 +283,13 @@ fun RentalNavHost(
             composable<PaymentListRoute> {
                 PaymentListScreen(
                     onNavigateToDetail = { navController.navigate(PaymentDetailRoute(it)) },
-                    onAddPayment = { navController.navigate(AddPaymentRoute) }
+                    onAddPayment = { navController.navigate(AddPaymentRoute) },
+                    onBack = {
+                        selectedTab = 0
+                        navController.navigate(AdminDashboardRoute) {
+                            popUpTo(AdminDashboardRoute) { inclusive = true }
+                        }
+                    }
                 )
             }
             

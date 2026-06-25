@@ -19,7 +19,7 @@ import kotlinx.coroutines.launch
         EbUtilityEntity::class,
         WaterUtilityEntity::class
     ],
-    version = 1,
+    version = 2,
     exportSchema = false
 )
 abstract class RentalDatabase : RoomDatabase() {

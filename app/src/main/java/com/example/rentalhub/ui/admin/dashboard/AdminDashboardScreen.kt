@@ -1,27 +1,34 @@
 package com.example.rentalhub.ui.admin.dashboard
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.rentalhub.theme.*
 import com.example.rentalhub.ui.components.PaymentCard
+import com.example.rentalhub.ui.components.RentDueAlertCard
 import com.example.rentalhub.ui.components.StatCard
+import com.example.rentalhub.ui.theme.SlideUpFadeIn
+import com.example.rentalhub.ui.theme.UiDimens
+import com.example.rentalhub.ui.theme.pressScaleEffect
 import java.text.SimpleDateFormat
 import java.util.*
 
@@ -34,7 +41,8 @@ fun AdminDashboardScreen(
     onAddTenant: () -> Unit,
     onManageLeases: () -> Unit,
     onPaymentClick: (Long) -> Unit,
-    onViewAllPayments: () -> Unit
+    onViewAllPayments: () -> Unit,
+    onProfileClick: () -> Unit
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val dateFormat = SimpleDateFormat("dd MMM yyyy", Locale.getDefault())
@@ -43,12 +51,19 @@ fun AdminDashboardScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("RentalHub", color = Teal, fontWeight = FontWeight.Bold) },
+                title = {
+                    Text(
+                        "RentalHub",
+                        style = MaterialTheme.typography.titleLarge,
+                        color = Teal,
+                        fontWeight = FontWeight.Bold
+                    )
+                },
                 actions = {
                     IconButton(onClick = { /* Notifications */ }) {
                         Icon(Icons.Default.Notifications, contentDescription = "Notifications", tint = TextPrimary)
                     }
-                    IconButton(onClick = { /* Profile */ }) {
+                    IconButton(onClick = onProfileClick) {
                         Icon(Icons.Default.AccountCircle, contentDescription = "Profile", tint = TextPrimary)
                     }
                 },
@@ -61,32 +76,37 @@ fun AdminDashboardScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(paddingValues)
-                .padding(horizontal = 16.dp)
+                .padding(horizontal = UiDimens.screenHorizontal)
         ) {
             item {
-                Text(
-                    text = "Welcome back, Admin",
-                    fontSize = 24.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = TextPrimary,
-                    modifier = Modifier.padding(top = 8.dp, bottom = 4.dp)
-                )
-                Text(
-                    text = currentDate,
-                    fontSize = 14.sp,
-                    color = TextMuted,
-                    modifier = Modifier.padding(bottom = 24.dp)
-                )
+                SlideUpFadeIn(index = 0) {
+                    Column {
+                        Text(
+                            text = "Welcome back, Owner",
+                            style = MaterialTheme.typography.headlineSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = TextPrimary,
+                            modifier = Modifier.padding(top = 6.dp, bottom = 4.dp)
+                        )
+                        Text(
+                            text = currentDate,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = TextMuted,
+                            modifier = Modifier.padding(bottom = UiDimens.sectionSpacing)
+                        )
+                    }
+                }
             }
 
             item {
+                SlideUpFadeIn(index = 1) {
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(2),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(320.dp),
-                    horizontalArrangement = Arrangement.spacedBy(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                        .height(200.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                     userScrollEnabled = false
                 ) {
                     item {
@@ -94,7 +114,8 @@ fun AdminDashboardScreen(
                             title = "Total Properties",
                             value = "${uiState.stats.totalProperties}",
                             icon = Icons.Default.LocationCity,
-                            gradientColors = listOf(BlueLight, Blue)
+                            gradientColors = listOf(BlueLight, Blue),
+                            compact = true
                         )
                     }
                     item {
@@ -102,7 +123,8 @@ fun AdminDashboardScreen(
                             title = "Occupied",
                             value = "${uiState.stats.occupied}",
                             icon = Icons.Default.Home,
-                            gradientColors = listOf(TealLight, Teal)
+                            gradientColors = listOf(TealLight, Teal),
+                            compact = true
                         )
                     }
                     item {
@@ -110,7 +132,8 @@ fun AdminDashboardScreen(
                             title = "Vacant",
                             value = "${uiState.stats.vacant}",
                             icon = Icons.Default.HomeWork,
-                            gradientColors = listOf(PurpleLight, Purple)
+                            gradientColors = listOf(PurpleLight, Purple),
+                            compact = true
                         )
                     }
                     item {
@@ -118,17 +141,92 @@ fun AdminDashboardScreen(
                             title = "Collections",
                             value = "₹${uiState.stats.monthlyCollections}",
                             icon = Icons.Default.CurrencyRupee,
-                            gradientColors = listOf(AmberLight, Amber)
+                            gradientColors = listOf(AmberLight, Amber),
+                            compact = true
                         )
                     }
                 }
+                }
+            }
+
+            if (uiState.overdueAlerts.isNotEmpty() || uiState.upcomingAlerts.isNotEmpty()) {
+                item {
+                    SlideUpFadeIn(index = 2) {
+                        Text(
+                            text = "Rent Due Alerts",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = TextPrimary,
+                            modifier = Modifier.padding(top = 4.dp, bottom = 12.dp)
+                        )
+                    }
+                }
+
+                if (uiState.overdueAlerts.isNotEmpty()) {
+                    item {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(bottom = 8.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .background(Red.copy(alpha = 0.2f), RoundedCornerShape(8.dp))
+                                    .padding(horizontal = 8.dp, vertical = 4.dp)
+                            ) {
+                                Text(
+                                    text = "Overdue (${uiState.overdueAlerts.size})",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = Red,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+                    }
+                    items(uiState.overdueAlerts) { alert ->
+                        RentDueAlertCard(
+                            alert = alert,
+                            modifier = Modifier.padding(bottom = 8.dp)
+                        )
+                    }
+                }
+
+                if (uiState.upcomingAlerts.isNotEmpty()) {
+                    item {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(top = 4.dp, bottom = 8.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .background(Amber.copy(alpha = 0.2f), RoundedCornerShape(8.dp))
+                                    .padding(horizontal = 8.dp, vertical = 4.dp)
+                            ) {
+                                Text(
+                                    text = "Upcoming (${uiState.upcomingAlerts.size})",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = Amber,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+                    }
+                    items(uiState.upcomingAlerts) { alert ->
+                        RentDueAlertCard(
+                            alert = alert,
+                            modifier = Modifier.padding(bottom = 8.dp)
+                        )
+                    }
+                }
+
+                item { Spacer(modifier = Modifier.height(8.dp)) }
             }
 
             item {
+                SlideUpFadeIn(index = 3) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(vertical = 24.dp),
+                        .padding(vertical = UiDimens.sectionSpacing),
                     horizontalArrangement = Arrangement.SpaceEvenly
                 ) {
                     QuickActionButton(icon = Icons.Default.AddHome, label = "Property", onClick = onAddProperty)
@@ -136,19 +234,20 @@ fun AdminDashboardScreen(
                     QuickActionButton(icon = Icons.Default.Description, label = "Lease", onClick = onManageLeases)
                     QuickActionButton(icon = Icons.Default.Receipt, label = "Payment", onClick = onViewAllPayments)
                 }
+                }
             }
 
             item {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(bottom = 16.dp),
+                        .padding(bottom = UiDimens.itemSpacing),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
                         text = "Recent Payments",
-                        fontSize = 18.sp,
+                        style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = TextPrimary
                     )
@@ -177,16 +276,22 @@ fun AdminDashboardScreen(
 
 @Composable
 fun QuickActionButton(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, onClick: () -> Unit) {
+    val interactionSource = remember { MutableInteractionSource() }
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Button(
             onClick = onClick,
             shape = CircleShape,
-            colors = ButtonDefaults.buttonColors(containerColor = SurfaceCard),
-            modifier = Modifier.size(64.dp)
+            colors = ButtonDefaults.buttonColors(containerColor = SurfaceElevated),
+            elevation = ButtonDefaults.buttonElevation(defaultElevation = 4.dp),
+            contentPadding = PaddingValues(0.dp),
+            interactionSource = interactionSource,
+            modifier = Modifier
+                .size(60.dp)
+                .pressScaleEffect(interactionSource)
         ) {
-            Icon(icon, contentDescription = label, tint = Teal)
+            Icon(icon, contentDescription = label, tint = Teal, modifier = Modifier.size(32.dp))
         }
         Spacer(modifier = Modifier.height(8.dp))
-        Text(text = label, fontSize = 12.sp, color = TextSecondary)
+        Text(text = label, style = MaterialTheme.typography.labelMedium, color = TextSecondary)
     }
 }
