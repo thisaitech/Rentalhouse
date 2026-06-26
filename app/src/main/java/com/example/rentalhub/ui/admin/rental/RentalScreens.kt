@@ -177,7 +177,16 @@ fun AddEditRentalScreen(
     var dueDay by remember { mutableStateOf(existing?.dueDay?.toString() ?: "5") }
     var gracePeriod by remember { mutableStateOf(existing?.gracePeriodDays?.toString() ?: "0") }
     var startDateMs by remember { mutableStateOf(existing?.rentStartDate ?: System.currentTimeMillis()) }
+    var endDateMs by remember {
+        mutableStateOf(
+            existing?.leaseEndDate ?: Calendar.getInstance().apply {
+                timeInMillis = existing?.rentStartDate ?: System.currentTimeMillis()
+                add(Calendar.YEAR, 1)
+            }.timeInMillis
+        )
+    }
     var showDatePicker by remember { mutableStateOf(false) }
+    var showEndDatePicker by remember { mutableStateOf(false) }
 
     val sdf = SimpleDateFormat("dd MMM yyyy", Locale.getDefault())
     val textFieldColors = OutlinedTextFieldDefaults.colors(
@@ -202,6 +211,25 @@ fun AddEditRentalScreen(
             colors = DatePickerDefaults.colors(containerColor = DarkSlate)
         ) {
             DatePicker(state = datePickerState)
+        }
+    }
+
+    if (showEndDatePicker) {
+        val endPickerState = rememberDatePickerState(initialSelectedDateMillis = endDateMs)
+        DatePickerDialog(
+            onDismissRequest = { showEndDatePicker = false },
+            confirmButton = {
+                TextButton(onClick = {
+                    endPickerState.selectedDateMillis?.let { endDateMs = it }
+                    showEndDatePicker = false
+                }) { Text("OK", color = Teal) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showEndDatePicker = false }) { Text("Cancel", color = Color.Gray) }
+            },
+            colors = DatePickerDefaults.colors(containerColor = DarkSlate)
+        ) {
+            DatePicker(state = endPickerState)
         }
     }
 
@@ -281,6 +309,15 @@ fun AddEditRentalScreen(
                 modifier = Modifier.fillMaxWidth().clickable { showDatePicker = true }
             )
 
+            OutlinedTextField(
+                value = sdf.format(Date(endDateMs)), onValueChange = {},
+                readOnly = true,
+                label = { Text("Lease End Date") },
+                trailingIcon = { Icon(Icons.Default.EventNote, contentDescription = null, tint = Teal) },
+                colors = textFieldColors,
+                modifier = Modifier.fillMaxWidth().clickable { showEndDatePicker = true }
+            )
+
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedTextField(value = dueDay, onValueChange = { dueDay = it },
                     label = { Text("Due Day (5th)") }, modifier = Modifier.weight(1f), colors = textFieldColors)
@@ -311,6 +348,7 @@ fun AddEditRentalScreen(
                             gracePeriodDays = gracePeriod.toIntOrNull() ?: 0,
                             finePerDay = fine.toDoubleOrNull() ?: 50.0,
                             depositAmount = deposit.toDoubleOrNull() ?: 0.0,
+                            leaseEndDate = endDateMs,
                             isActive = true
                         )
                         if (mappingId == null) viewModel.addMapping(mapping) else viewModel.updateMapping(mapping)

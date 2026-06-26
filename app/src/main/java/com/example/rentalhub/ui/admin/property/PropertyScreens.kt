@@ -28,6 +28,7 @@ import com.example.rentalhub.theme.DarkNavy
 import com.example.rentalhub.theme.DarkSlate
 import com.example.rentalhub.theme.Teal
 import androidx.compose.material.icons.filled.HomeWork
+import com.example.rentalhub.ui.components.AppBackTopBar
 import com.example.rentalhub.ui.components.EmptyStateView
 import com.example.rentalhub.ui.components.GradientButton
 
@@ -36,6 +37,7 @@ import com.example.rentalhub.ui.components.GradientButton
 fun PropertyListScreen(
     onPropertyClick: (Long) -> Unit,
     onAddProperty: () -> Unit,
+    onBack: () -> Unit,
     initialStatusFilter: String = "ALL",
     initialTypeFilter: String = "ALL",
     viewModel: PropertyViewModel = hiltViewModel()
@@ -72,10 +74,7 @@ fun PropertyListScreen(
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Text(screenTitle, color = Color.White) },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = DarkNavy)
-            )
+            AppBackTopBar(title = screenTitle, onBack = onBack)
         },
         floatingActionButton = {
             FloatingActionButton(onClick = onAddProperty, containerColor = Teal) {

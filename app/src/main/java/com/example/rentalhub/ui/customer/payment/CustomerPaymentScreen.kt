@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.rentalhub.theme.*
+import com.example.rentalhub.ui.components.AppBackTopBar
 import com.example.rentalhub.ui.components.EmptyStateView
 import com.example.rentalhub.ui.components.GradientButton
 import java.text.SimpleDateFormat
@@ -30,6 +31,7 @@ import java.util.*
 fun CustomerPaymentScreen(
     userId: Long,
     onProceedToGateway: () -> Unit,
+    onBack: () -> Unit,
     viewModel: CustomerPaymentViewModel = hiltViewModel()
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -38,10 +40,7 @@ fun CustomerPaymentScreen(
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Text("Make Payment", color = TextPrimary, fontWeight = FontWeight.Bold) },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = DarkNavy)
-            )
+            AppBackTopBar(title = "Make Payment", onBack = onBack)
         },
         containerColor = DarkNavy
     ) { padding ->
@@ -172,6 +171,8 @@ fun PaymentGatewayScreen(
     var processing by remember { mutableStateOf(false) }
     var success by remember { mutableStateOf(false) }
     var transactionId by remember { mutableStateOf("") }
+    var paymentTimeMs by remember { mutableStateOf(0L) }
+    val dateTimeFormat = remember { SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.getDefault()) }
 
     Scaffold(
         topBar = {
@@ -194,18 +195,31 @@ fun PaymentGatewayScreen(
             contentAlignment = Alignment.Center
         ) {
             if (success) {
-                // Success State
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Icon(Icons.Default.CheckCircle, contentDescription = null, tint = Green, modifier = Modifier.size(80.dp))
                     Spacer(modifier = Modifier.height(16.dp))
                     Text("Payment Successful!", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 24.sp)
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text("Transaction ID:", color = TextMuted, fontSize = 14.sp)
-                    Text(transactionId, color = Teal, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text("₹${String.format("%.2f", state.totalPayable)}", color = Green, fontWeight = FontWeight.Bold, fontSize = 32.sp)
-                    Spacer(modifier = Modifier.height(32.dp))
-                    GradientButton(text = "Go to Dashboard", onClick = onPaymentComplete, modifier = Modifier.fillMaxWidth())
+                    Spacer(modifier = Modifier.height(16.dp))
+                    Card(
+                        colors = CardDefaults.cardColors(containerColor = DarkSlate),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            PaymentRow("Transaction ID", transactionId)
+                            PaymentRow("Paid on", dateTimeFormat.format(Date(paymentTimeMs)))
+                            PaymentRow("Rent Month", state.currentRentMonth)
+                            PaymentRow("Method", state.selectedMethod.replace("_", " "))
+                            PaymentRow("Rent", "₹${String.format("%.2f", state.outstandingAmount)}")
+                            if (state.fineAmount > 0) {
+                                PaymentRow("Late Fee", "₹${String.format("%.2f", state.fineAmount)}", valueColor = Red)
+                            }
+                            HorizontalDivider(color = DarkNavy)
+                            PaymentRow("Total Paid", "₹${String.format("%.2f", state.totalPayable)}", valueColor = Green)
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(24.dp))
+                    GradientButton(text = "View My Bills", onClick = onPaymentComplete, modifier = Modifier.fillMaxWidth())
                 }
             } else if (processing) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -217,6 +231,7 @@ fun PaymentGatewayScreen(
                 LaunchedEffect(Unit) {
                     kotlinx.coroutines.delay(2500)
                     val txnId = "TXN-${UUID.randomUUID().toString().substring(0, 8).uppercase()}"
+                    paymentTimeMs = System.currentTimeMillis()
                     viewModel.recordPayment(txnId)
                     transactionId = txnId
                     success = true

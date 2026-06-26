@@ -51,6 +51,12 @@ data object AddUtilityRoute
 data object PaymentListRoute
 
 @Serializable
+data object BillListRoute
+
+@Serializable
+data class BillDetailRoute(val billId: Long)
+
+@Serializable
 data class PaymentDetailRoute(val paymentId: Long)
 
 @Serializable
@@ -61,6 +67,9 @@ data class AdminProfileRoute(val userId: Long)
 
 @Serializable
 data object ReportsRoute
+
+@Serializable
+data object AdminNotificationsRoute
 
 // Customer Routes
 @Serializable
@@ -80,3 +89,6 @@ data object PaymentHistoryRoute
 
 @Serializable
 data class ReceiptRoute(val paymentId: Long)
+
+@Serializable
+data class CustomerProfileRoute(val customerId: Long)

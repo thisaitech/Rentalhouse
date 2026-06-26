@@ -29,6 +29,7 @@ import com.example.rentalhub.theme.TextPrimary
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.filled.People
+import com.example.rentalhub.ui.components.AppBackTopBar
 import com.example.rentalhub.ui.components.EmptyStateView
 import com.example.rentalhub.ui.components.GradientButton
 import com.example.rentalhub.ui.util.filterTenDigitMobile
@@ -41,6 +42,7 @@ import com.example.rentalhub.ui.util.isValidTwelveDigitAadhaar
 fun CustomerListScreen(
     onCustomerClick: (Long) -> Unit,
     onAddCustomer: () -> Unit,
+    onBack: () -> Unit,
     viewModel: CustomerViewModel = hiltViewModel()
 ) {
     val customers by viewModel.customers.collectAsStateWithLifecycle()
@@ -48,10 +50,7 @@ fun CustomerListScreen(
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Text("Tenants", color = Color.White) },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = DarkNavy)
-            )
+            AppBackTopBar(title = "Tenants", onBack = onBack)
         },
         floatingActionButton = {
             FloatingActionButton(onClick = onAddCustomer, containerColor = Teal) {

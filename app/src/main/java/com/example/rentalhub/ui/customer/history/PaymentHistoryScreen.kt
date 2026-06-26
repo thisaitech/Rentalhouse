@@ -8,7 +8,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Receipt
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -19,10 +18,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.rentalhub.domain.model.Payment
 import com.example.rentalhub.domain.model.PaymentStatus
 import com.example.rentalhub.theme.*
+import com.example.rentalhub.ui.components.AppBackTopBar
 import com.example.rentalhub.ui.components.EmptyStateView
 import java.text.SimpleDateFormat
 import java.util.*
@@ -32,18 +35,27 @@ import java.util.*
 fun PaymentHistoryScreen(
     userId: Long,
     onViewReceipt: (Long) -> Unit,
+    onBack: () -> Unit,
     viewModel: PaymentHistoryViewModel = hiltViewModel()
 ) {
     val payments by viewModel.payments.collectAsStateWithLifecycle()
+    val lifecycleOwner = LocalLifecycleOwner.current
 
     LaunchedEffect(userId) { viewModel.loadHistory(userId) }
 
+    DisposableEffect(lifecycleOwner, userId) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                viewModel.loadHistory(userId)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Text("Payment History", color = TextPrimary, fontWeight = FontWeight.Bold) },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = DarkNavy)
-            )
+            AppBackTopBar(title = "Payment History", onBack = onBack)
         },
         containerColor = DarkNavy
     ) { padding ->
@@ -52,7 +64,7 @@ fun PaymentHistoryScreen(
                 modifier = Modifier.padding(padding),
                 icon = Icons.Default.Receipt,
                 title = "No Payment History",
-                description = "Your past payments will appear here once recorded"
+                description = "Your past payments will appear here once you make a payment"
             )
         } else {
             LazyColumn(
@@ -60,7 +72,7 @@ fun PaymentHistoryScreen(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
                 contentPadding = PaddingValues(vertical = 16.dp)
             ) {
-                items(payments) { payment ->
+                items(payments, key = { it.id }) { payment ->
                     PaymentHistoryCard(payment = payment, onClick = { onViewReceipt(payment.id) })
                 }
             }
@@ -70,7 +82,14 @@ fun PaymentHistoryScreen(
 
 @Composable
 fun PaymentHistoryCard(payment: Payment, onClick: () -> Unit) {
-    val sdf = SimpleDateFormat("dd MMM yyyy", Locale.getDefault())
+    val dateTimeFormat = remember { SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.getDefault()) }
+    val monthKeyFormat = remember { SimpleDateFormat("yyyy-MM", Locale.getDefault()) }
+    val monthLabelFormat = remember { SimpleDateFormat("MMM yyyy", Locale.getDefault()) }
+    val rentMonthLabel = remember(payment.rentMonth) {
+        runCatching {
+            monthKeyFormat.parse(payment.rentMonth)?.let { monthLabelFormat.format(it) }
+        }.getOrNull() ?: payment.rentMonth
+    }
     val statusColor = when (payment.status) {
         PaymentStatus.SUCCESS -> Green
         PaymentStatus.PENDING -> Amber
@@ -83,9 +102,13 @@ fun PaymentHistoryCard(payment: Payment, onClick: () -> Unit) {
         shape = RoundedCornerShape(12.dp)
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Top) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Top
+            ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(payment.rentMonth, color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                    Text(rentMonthLabel, color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 16.sp)
                     Text(payment.transactionId, color = TextMuted, fontSize = 11.sp)
                 }
                 Surface(color = statusColor.copy(alpha = 0.15f), shape = RoundedCornerShape(6.dp)) {
@@ -98,6 +121,13 @@ fun PaymentHistoryCard(payment: Payment, onClick: () -> Unit) {
                     )
                 }
             }
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = dateTimeFormat.format(Date(payment.paymentDate)),
+                color = Teal,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 13.sp
+            )
             Spacer(modifier = Modifier.height(10.dp))
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Column {
@@ -106,7 +136,7 @@ fun PaymentHistoryCard(payment: Payment, onClick: () -> Unit) {
                 }
                 if (payment.fineAmount > 0) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("Fine", color = TextMuted, fontSize = 12.sp)
+                        Text("Late Fee", color = TextMuted, fontSize = 12.sp)
                         Text("₹${String.format("%.2f", payment.fineAmount)}", color = Red, fontWeight = FontWeight.Bold)
                     }
                 }
@@ -116,7 +146,6 @@ fun PaymentHistoryCard(payment: Payment, onClick: () -> Unit) {
                 }
             }
             Spacer(modifier = Modifier.height(6.dp))
-            Text("Paid on: ${sdf.format(Date(payment.paymentDate))}", color = TextMuted, fontSize = 12.sp)
             Text("Method: ${payment.paymentMethod.name.replace("_", " ")}", color = TextMuted, fontSize = 12.sp)
         }
     }
@@ -129,21 +158,18 @@ fun ReceiptScreen(
     onBack: () -> Unit,
     viewModel: PaymentHistoryViewModel = hiltViewModel()
 ) {
+    val selectedPayment by viewModel.selectedPayment.collectAsStateWithLifecycle()
     val payments by viewModel.payments.collectAsStateWithLifecycle()
-    val payment = payments.find { it.id == paymentId }
+    val payment = selectedPayment ?: payments.find { it.id == paymentId }
     val sdf = SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.getDefault())
+
+    LaunchedEffect(paymentId) {
+        viewModel.loadPayment(paymentId)
+    }
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Text("Receipt", color = TextPrimary, fontWeight = FontWeight.Bold) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.Default.ArrowBack, contentDescription = "Back", tint = TextPrimary)
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = DarkNavy)
-            )
+            AppBackTopBar(title = "Receipt", onBack = onBack)
         },
         containerColor = DarkNavy
     ) { padding ->
@@ -162,7 +188,6 @@ fun ReceiptScreen(
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // Receipt header
             Card(
                 colors = CardDefaults.cardColors(containerColor = DarkSlate),
                 shape = RoundedCornerShape(16.dp),
@@ -184,12 +209,12 @@ fun ReceiptScreen(
             ) {
                 Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     ReceiptRow("Rent Month", payment.rentMonth)
-                    ReceiptRow("Payment Date", sdf.format(Date(payment.paymentDate)))
+                    ReceiptRow("Payment Date & Time", sdf.format(Date(payment.paymentDate)))
                     ReceiptRow("Payment Method", payment.paymentMethod.name.replace("_", " "))
                     HorizontalDivider(color = DarkNavy)
                     ReceiptRow("Rent Amount", "₹${String.format("%.2f", payment.rentAmount)}")
                     if (payment.fineAmount > 0) {
-                        ReceiptRow("Fine Amount", "₹${String.format("%.2f", payment.fineAmount)}", valueColor = Red)
+                        ReceiptRow("Late Fee", "₹${String.format("%.2f", payment.fineAmount)}", valueColor = Red)
                     }
                     HorizontalDivider(color = DarkNavy)
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {

@@ -9,7 +9,8 @@ import java.util.UUID
 import javax.inject.Inject
 
 class ProcessPaymentUseCase @Inject constructor(
-    private val paymentRepository: PaymentRepository
+    private val paymentRepository: PaymentRepository,
+    private val notifyRentPaymentUseCase: NotifyRentPaymentUseCase
 ) {
     suspend operator fun invoke(
         rentalMappingId: Long,
@@ -41,6 +42,7 @@ class ProcessPaymentUseCase @Inject constructor(
         val savedPayment = payment.copy(id = id)
 
         return if (isSuccess) {
+            notifyRentPaymentUseCase(savedPayment)
             Result.success(savedPayment)
         } else {
             Result.failure(Exception("Payment processing failed. Please try again."))

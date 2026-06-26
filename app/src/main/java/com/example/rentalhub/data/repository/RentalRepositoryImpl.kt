@@ -107,6 +107,7 @@ fun RentalMappingEntity.toDomain() = RentalMapping(
     finePerDay = finePerDay,
     depositAmount = depositAmount,
     isActive = isActive,
+    leaseEndDate = leaseEndDate,
     createdAt = createdAt
 )
 
@@ -121,5 +122,6 @@ fun RentalMapping.toEntity() = RentalMappingEntity(
     finePerDay = finePerDay,
     depositAmount = depositAmount,
     isActive = isActive,
+    leaseEndDate = leaseEndDate,
     createdAt = createdAt
 )

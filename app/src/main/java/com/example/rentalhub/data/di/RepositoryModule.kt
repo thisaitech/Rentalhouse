@@ -47,4 +47,16 @@ abstract class RepositoryModule {
     abstract fun bindUtilityRepository(
         utilityRepositoryImpl: UtilityRepositoryImpl
     ): UtilityRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindBillRepository(
+        billRepositoryImpl: BillRepositoryImpl
+    ): BillRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindAdminNotificationRepository(
+        adminNotificationRepositoryImpl: AdminNotificationRepositoryImpl
+    ): AdminNotificationRepository
 }

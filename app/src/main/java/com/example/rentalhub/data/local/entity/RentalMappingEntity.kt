@@ -21,5 +21,6 @@ data class RentalMappingEntity(
     @ColumnInfo(name = "fine_per_day") val finePerDay: Double = 50.0,
     @ColumnInfo(name = "deposit_amount") val depositAmount: Double = 0.0,
     @ColumnInfo(name = "is_active") val isActive: Boolean = true,
+    @ColumnInfo(name = "lease_end_date") val leaseEndDate: Long? = null,
     @ColumnInfo(name = "created_at") val createdAt: Long = System.currentTimeMillis()
 )

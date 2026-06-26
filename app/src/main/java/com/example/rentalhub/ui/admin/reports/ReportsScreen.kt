@@ -15,7 +15,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.example.rentalhub.domain.model.PropertyType
 import com.example.rentalhub.theme.*
-import com.example.rentalhub.ui.components.AppTopBar
+import com.example.rentalhub.ui.components.AppBackTopBar
 import com.example.rentalhub.ui.components.StatCard
 import com.example.rentalhub.ui.theme.SlideUpFadeIn
 import com.example.rentalhub.ui.theme.UiDimens
@@ -32,7 +32,8 @@ fun ReportsScreen(
     onOccupiedClick: () -> Unit = {},
     onVacantClick: () -> Unit = {},
     onOccupancyRateClick: () -> Unit = {},
-    onPropertyTypeClick: (PropertyType) -> Unit = {}
+    onPropertyTypeClick: (PropertyType) -> Unit = {},
+    onBack: () -> Unit = {}
 ) {
     val totalCollections by viewModel.totalCollections.collectAsState()
     val totalFineCollections by viewModel.totalFineCollections.collectAsState()
@@ -49,7 +50,7 @@ fun ReportsScreen(
 
     Scaffold(
         topBar = {
-            AppTopBar(title = "Reports & Analytics")
+            AppBackTopBar(title = "Reports & Analytics", onBack = onBack)
         },
         containerColor = DarkNavy
     ) { paddingValues ->

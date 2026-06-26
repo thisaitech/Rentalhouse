@@ -1,9 +1,11 @@
 package com.example.rentalhub.ui.customer.dashboard
 
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.CalendarMonth
@@ -15,10 +17,13 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import coil.compose.AsyncImage
 import com.example.rentalhub.theme.*
 import com.example.rentalhub.ui.components.AppTopBar
 import com.example.rentalhub.ui.components.GradientButton
@@ -26,6 +31,7 @@ import com.example.rentalhub.ui.components.StatCard
 import com.example.rentalhub.ui.components.StatusBadge
 import com.example.rentalhub.ui.theme.SlideUpFadeIn
 import com.example.rentalhub.ui.theme.UiDimens
+import java.io.File
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -33,7 +39,8 @@ fun CustomerDashboardScreen(
     userId: Long,
     viewModel: CustomerDashboardViewModel = hiltViewModel(),
     onPayNow: () -> Unit,
-    onViewUtilities: () -> Unit
+    onViewUtilities: () -> Unit,
+    onProfileClick: () -> Unit = {}
 ) {
     val uiState by viewModel.state.collectAsStateWithLifecycle()
 
@@ -46,8 +53,20 @@ fun CustomerDashboardScreen(
             AppTopBar(
                 title = "My Rental",
                 actions = {
-                    IconButton(onClick = { /* Profile */ }) {
-                        Icon(Icons.Default.AccountCircle, contentDescription = "Profile", tint = TextPrimary)
+                    IconButton(onClick = onProfileClick) {
+                        if (uiState.profileImagePath != null) {
+                            AsyncImage(
+                                model = File(uiState.profileImagePath!!),
+                                contentDescription = "Profile",
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .clip(CircleShape)
+                                    .border(1.dp, Teal, CircleShape),
+                                contentScale = ContentScale.Crop
+                            )
+                        } else {
+                            Icon(Icons.Default.AccountCircle, contentDescription = "Profile", tint = TextPrimary)
+                        }
                     }
                 }
             )

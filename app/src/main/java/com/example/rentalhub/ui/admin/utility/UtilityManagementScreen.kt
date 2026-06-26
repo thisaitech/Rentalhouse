@@ -17,7 +17,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.example.rentalhub.domain.model.EbUtility
 import com.example.rentalhub.domain.model.WaterUtility
 import com.example.rentalhub.theme.*
-import com.example.rentalhub.ui.components.AppTopBar
+import com.example.rentalhub.ui.components.AppBackTopBar
 import com.example.rentalhub.ui.components.EmptyStateView
 import com.example.rentalhub.ui.theme.UiDimens
 
@@ -25,6 +25,7 @@ import com.example.rentalhub.ui.theme.UiDimens
 @Composable
 fun UtilityManagementScreen(
     onAddUtility: () -> Unit,
+    onBack: () -> Unit,
     viewModel: UtilityViewModel = hiltViewModel()
 ) {
     val ebUtilities by viewModel.ebUtilities.collectAsState()
@@ -35,7 +36,7 @@ fun UtilityManagementScreen(
 
     Scaffold(
         topBar = {
-            AppTopBar(title = "Utilities Management")
+            AppBackTopBar(title = "Utilities Management", onBack = onBack)
         },
         floatingActionButton = {
             FloatingActionButton(

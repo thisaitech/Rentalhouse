@@ -75,6 +75,10 @@ class AuthRepositoryImpl @Inject constructor(
         return userDao.getById(id).map { it?.toDomain() }
     }
 
+    override fun getUserByCustomerId(customerId: Long): Flow<User?> {
+        return userDao.getByCustomerId(customerId).map { it?.toDomain() }
+    }
+
     override fun getUserByUsername(username: String): Flow<User?> {
         return userDao.findByUsername(username).map { it?.toDomain() }
     }

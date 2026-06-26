@@ -78,8 +78,14 @@ object RentFineCalculator {
         return totalFine
     }
 
-    fun isMonthOverdue(year: Int, month: Int, dueDay: Int, now: Calendar = startOfDay(Calendar.getInstance())): Boolean {
-        return lateDaysForMonth(year, month, dueDay, now) > 0
+    fun isMonthOverdue(
+        year: Int,
+        month: Int,
+        dueDay: Int,
+        gracePeriodDays: Int = RentRules.DEFAULT_GRACE_PERIOD_DAYS,
+        now: Calendar = startOfDay(Calendar.getInstance())
+    ): Boolean {
+        return lateDaysForMonth(year, month, dueDay, gracePeriodDays, now) > 0
     }
 
     private fun isSameOrBeforeMonth(first: Calendar, second: Calendar): Boolean {

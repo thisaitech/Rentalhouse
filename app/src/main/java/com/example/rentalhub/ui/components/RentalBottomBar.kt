@@ -34,13 +34,13 @@ fun RentalBottomBar(
             BottomNavTab(Icons.Default.Dashboard, "Home", BlueLight),
             BottomNavTab(Icons.Default.HomeWork, "Property", Amber),
             BottomNavTab(Icons.Default.People, "Tenants", PurpleLight),
-            BottomNavTab(Icons.Default.Receipt, "Payments", Green),
+            BottomNavTab(Icons.Default.Description, "Bills", Green),
             BottomNavTab(Icons.Default.Analytics, "Reports", Pink)
         )
     } else {
         listOf(
             BottomNavTab(Icons.Default.Dashboard, "Home", BlueLight),
-            BottomNavTab(Icons.Default.WaterDrop, "Utilities", TealLight),
+            BottomNavTab(Icons.Default.Receipt, "Bills", TealLight),
             BottomNavTab(Icons.Default.Payment, "Pay", Green),
             BottomNavTab(Icons.Default.History, "History", Amber)
         )

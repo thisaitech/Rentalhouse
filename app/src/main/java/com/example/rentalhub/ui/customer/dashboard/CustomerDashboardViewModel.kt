@@ -8,6 +8,7 @@ import com.example.rentalhub.domain.model.Payment
 import com.example.rentalhub.domain.model.Property
 import com.example.rentalhub.domain.model.RentalMapping
 import com.example.rentalhub.domain.model.WaterUtility
+import com.example.rentalhub.domain.repository.AuthRepository
 import com.example.rentalhub.domain.repository.CustomerRepository
 import com.example.rentalhub.domain.repository.PaymentRepository
 import com.example.rentalhub.domain.repository.PropertyRepository
@@ -43,6 +44,7 @@ data class CustomerDashboardState(
     val recentPayments: List<Payment> = emptyList(),
     val isRentalActive: Boolean = false,
     val unpaidMonths: Int = 0,
+    val profileImagePath: String? = null,
     val errorMessage: String? = null
 )
 
@@ -52,7 +54,8 @@ class CustomerDashboardViewModel @Inject constructor(
     private val paymentRepository: PaymentRepository,
     private val customerRepository: CustomerRepository,
     private val propertyRepository: PropertyRepository,
-    private val utilityRepository: UtilityRepository
+    private val utilityRepository: UtilityRepository,
+    private val authRepository: AuthRepository
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(CustomerDashboardState())
@@ -77,12 +80,17 @@ class CustomerDashboardViewModel @Inject constructor(
                     .firstOrNull() ?: emptyList()
 
                 val activeRental = rentals.firstOrNull()
+                val user = authRepository.getUserByCustomerId(customerId)
+                    .catch { emit(null) }
+                    .firstOrNull()
+
                 if (activeRental == null) {
                     _state.update {
                         it.copy(
                             isLoading = false,
                             customer = customer,
-                            isRentalActive = false
+                            isRentalActive = false,
+                            profileImagePath = user?.profileImagePath
                         )
                     }
                     return@launch
@@ -124,7 +132,8 @@ class CustomerDashboardViewModel @Inject constructor(
                         waterUtility = waterUtilities.firstOrNull(),
                         recentPayments = payments.sortedByDescending { p -> p.paymentDate }.take(5),
                         isRentalActive = activeRental.isActive,
-                        unpaidMonths = outstandingInfo.third
+                        unpaidMonths = outstandingInfo.third,
+                        profileImagePath = user?.profileImagePath
                     )
                 }
             } catch (e: Exception) {

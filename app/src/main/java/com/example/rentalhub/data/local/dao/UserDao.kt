@@ -27,6 +27,9 @@ interface UserDao {
     @Query("SELECT * FROM users WHERE id = :id LIMIT 1")
     fun getById(id: Long): Flow<UserEntity?>
 
+    @Query("SELECT * FROM users WHERE customer_id = :customerId LIMIT 1")
+    fun getByCustomerId(customerId: Long): Flow<UserEntity?>
+
     @Query("DELETE FROM users WHERE id = :id")
     suspend fun deleteById(id: Long)
 }

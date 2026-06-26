@@ -30,6 +30,8 @@ interface AuthRepository {
 
     fun getUserById(id: Long): Flow<User?>
 
+    fun getUserByCustomerId(customerId: Long): Flow<User?>
+
     fun getUserByUsername(username: String): Flow<User?>
 
     fun getUsersByRole(role: UserRole): Flow<List<User>>

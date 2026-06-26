@@ -25,6 +25,9 @@ import com.example.rentalhub.ui.admin.customer.AddEditCustomerScreen
 import com.example.rentalhub.ui.admin.customer.CustomerDetailScreen
 import com.example.rentalhub.ui.admin.customer.CustomerListScreen
 import com.example.rentalhub.ui.admin.dashboard.AdminDashboardScreen
+import com.example.rentalhub.ui.admin.notifications.AdminNotificationsScreen
+import com.example.rentalhub.ui.admin.bill.BillDetailScreen
+import com.example.rentalhub.ui.admin.bill.BillListScreen
 import com.example.rentalhub.ui.admin.payment.PaymentDetailScreen
 import com.example.rentalhub.ui.admin.payment.PaymentListScreen
 import com.example.rentalhub.ui.admin.payment.AddPaymentScreen
@@ -44,6 +47,7 @@ import com.example.rentalhub.ui.customer.history.PaymentHistoryScreen
 import com.example.rentalhub.ui.customer.history.ReceiptScreen
 import com.example.rentalhub.ui.customer.payment.CustomerPaymentScreen
 import com.example.rentalhub.ui.customer.payment.PaymentGatewayScreen
+import com.example.rentalhub.ui.customer.profile.CustomerProfileScreen
 import com.example.rentalhub.ui.customer.utility.CustomerUtilityScreen
 
 /**
@@ -66,6 +70,8 @@ fun RentalNavHost(
         currentRoute != null && !currentRoute.contains("Login") && !currentRoute.contains("Splash")
                 && !currentRoute.contains("AddEdit") && !currentRoute.contains("Detail")
                 && !currentRoute.contains("Gateway") && !currentRoute.contains("Receipt")
+                && !currentRoute.contains("BillDetail")
+                && !currentRoute.contains("AdminNotifications")
                 && !currentRoute.contains("Profile")
     }
 
@@ -88,7 +94,7 @@ fun RentalNavHost(
                                 2 -> navController.navigate(CustomerListRoute) {
                                     popUpTo(AdminDashboardRoute)
                                 }
-                                3 -> navController.navigate(PaymentListRoute) {
+                                3 -> navController.navigate(BillListRoute) {
                                     popUpTo(AdminDashboardRoute)
                                 }
                                 4 -> navController.navigate(ReportsRoute) {
@@ -177,7 +183,7 @@ fun RentalNavHost(
                     onPaymentClick = { navController.navigate(PaymentDetailRoute(it)) },
                     onViewAllPayments = {
                         selectedTab = 3
-                        navController.navigate(PaymentListRoute)
+                        navController.navigate(BillListRoute)
                     },
                     onProfileClick = {
                         navController.navigate(AdminProfileRoute(loggedInUserId))
@@ -202,10 +208,19 @@ fun RentalNavHost(
                     },
                     onCollectionsClick = {
                         selectedTab = 3
-                        navController.navigate(PaymentListRoute) {
+                        navController.navigate(BillListRoute) {
                             launchSingleTop = true
                         }
+                    },
+                    onNotificationsClick = {
+                        navController.navigate(AdminNotificationsRoute)
                     }
+                )
+            }
+
+            composable<AdminNotificationsRoute> {
+                AdminNotificationsScreen(
+                    onBack = { navController.popBackStack() }
                 )
             }
 
@@ -222,6 +237,12 @@ fun RentalNavHost(
                 PropertyListScreen(
                     onPropertyClick = { navController.navigate(PropertyDetailRoute(it)) },
                     onAddProperty = { navController.navigate(AddEditPropertyRoute()) },
+                    onBack = {
+                        selectedTab = 0
+                        navController.navigate(AdminDashboardRoute) {
+                            popUpTo(AdminDashboardRoute) { inclusive = true }
+                        }
+                    },
                     initialStatusFilter = route.statusFilter,
                     initialTypeFilter = route.typeFilter
                 )
@@ -252,7 +273,13 @@ fun RentalNavHost(
             composable<CustomerListRoute> {
                 CustomerListScreen(
                     onCustomerClick = { navController.navigate(CustomerDetailRoute(it)) },
-                    onAddCustomer = { navController.navigate(AddEditCustomerRoute()) }
+                    onAddCustomer = { navController.navigate(AddEditCustomerRoute()) },
+                    onBack = {
+                        selectedTab = 0
+                        navController.navigate(AdminDashboardRoute) {
+                            popUpTo(AdminDashboardRoute) { inclusive = true }
+                        }
+                    }
                 )
             }
 
@@ -300,7 +327,8 @@ fun RentalNavHost(
 
             composable<UtilityManagementRoute> {
                 UtilityManagementScreen(
-                    onAddUtility = { navController.navigate(AddUtilityRoute) }
+                    onAddUtility = { navController.navigate(AddUtilityRoute) },
+                    onBack = { navController.popBackStack() }
                 )
             }
 
@@ -308,6 +336,27 @@ fun RentalNavHost(
                 AddUtilityScreen(
                     onBack = { navController.popBackStack() },
                     onSaved = { navController.popBackStack() }
+                )
+            }
+
+            composable<BillListRoute> {
+                BillListScreen(
+                    onBack = {
+                        selectedTab = 0
+                        navController.navigate(AdminDashboardRoute) {
+                            popUpTo(AdminDashboardRoute) { inclusive = true }
+                        }
+                    },
+                    onViewBill = { navController.navigate(BillDetailRoute(it)) },
+                    onViewPayments = { navController.navigate(PaymentListRoute) }
+                )
+            }
+
+            composable<BillDetailRoute> { backStackEntry ->
+                val route = backStackEntry.toRoute<BillDetailRoute>()
+                BillDetailScreen(
+                    billId = route.billId,
+                    onBack = { navController.popBackStack() }
                 )
             }
 
@@ -341,13 +390,19 @@ fun RentalNavHost(
 
             composable<ReportsRoute> {
                 ReportsScreen(
+                    onBack = {
+                        selectedTab = 0
+                        navController.navigate(AdminDashboardRoute) {
+                            popUpTo(AdminDashboardRoute) { inclusive = true }
+                        }
+                    },
                     onTotalCollectionsClick = {
                         selectedTab = 3
-                        navController.navigate(PaymentListRoute) { launchSingleTop = true }
+                        navController.navigate(BillListRoute) { launchSingleTop = true }
                     },
                     onFineCollectionsClick = {
                         selectedTab = 3
-                        navController.navigate(PaymentListRoute) { launchSingleTop = true }
+                        navController.navigate(BillListRoute) { launchSingleTop = true }
                     },
                     onTotalPaymentsClick = {
                         selectedTab = 3
@@ -390,13 +445,35 @@ fun RentalNavHost(
                     onViewUtilities = {
                         selectedTab = 1
                         navController.navigate(CustomerUtilityRoute)
+                    },
+                    onProfileClick = {
+                        navController.navigate(CustomerProfileRoute(loggedInUserId))
                     }
+                )
+            }
+
+            composable<CustomerProfileRoute> { backStackEntry ->
+                val route = backStackEntry.toRoute<CustomerProfileRoute>()
+                CustomerProfileScreen(
+                    customerId = route.customerId,
+                    onBack = { navController.popBackStack() }
                 )
             }
 
             composable<CustomerUtilityRoute> {
                 CustomerUtilityScreen(
-                    userId = loggedInUserId.toLong()
+                    userId = loggedInUserId.toLong(),
+                    onBack = {
+                        selectedTab = 0
+                        navController.navigate(CustomerDashboardRoute) {
+                            popUpTo(CustomerDashboardRoute) { inclusive = true }
+                        }
+                    },
+                    onPayNow = {
+                        selectedTab = 2
+                        navController.navigate(CustomerPaymentRoute)
+                    },
+                    onViewReceipt = { navController.navigate(ReceiptRoute(it)) }
                 )
             }
 
@@ -405,6 +482,12 @@ fun RentalNavHost(
                     userId = loggedInUserId.toLong(),
                     onProceedToGateway = {
                         navController.navigate(PaymentGatewayRoute)
+                    },
+                    onBack = {
+                        selectedTab = 0
+                        navController.navigate(CustomerDashboardRoute) {
+                            popUpTo(CustomerDashboardRoute) { inclusive = true }
+                        }
                     }
                 )
             }
@@ -412,10 +495,10 @@ fun RentalNavHost(
             composable<PaymentGatewayRoute> {
                 PaymentGatewayScreen(
                     onPaymentComplete = {
-                        navController.navigate(CustomerDashboardRoute) {
-                            popUpTo(CustomerDashboardRoute) { inclusive = true }
+                        selectedTab = 1
+                        navController.navigate(CustomerUtilityRoute) {
+                            popUpTo(PaymentGatewayRoute) { inclusive = true }
                         }
-                        selectedTab = 0
                     },
                     onBack = { navController.popBackStack() }
                 )
@@ -424,7 +507,13 @@ fun RentalNavHost(
             composable<PaymentHistoryRoute> {
                 PaymentHistoryScreen(
                     userId = loggedInUserId.toLong(),
-                    onViewReceipt = { navController.navigate(ReceiptRoute(it)) }
+                    onViewReceipt = { navController.navigate(ReceiptRoute(it)) },
+                    onBack = {
+                        selectedTab = 0
+                        navController.navigate(CustomerDashboardRoute) {
+                            popUpTo(CustomerDashboardRoute) { inclusive = true }
+                        }
+                    }
                 )
             }
 

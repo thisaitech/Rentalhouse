@@ -17,9 +17,11 @@ import kotlinx.coroutines.launch
         RentalMappingEntity::class,
         PaymentEntity::class,
         EbUtilityEntity::class,
-        WaterUtilityEntity::class
+        WaterUtilityEntity::class,
+        BillEntity::class,
+        AdminNotificationEntity::class
     ],
-    version = 2,
+    version = 4,
     exportSchema = false
 )
 abstract class RentalDatabase : RoomDatabase() {
@@ -30,6 +32,8 @@ abstract class RentalDatabase : RoomDatabase() {
     abstract fun rentalMappingDao(): RentalMappingDao
     abstract fun paymentDao(): PaymentDao
     abstract fun utilityDao(): UtilityDao
+    abstract fun billDao(): BillDao
+    abstract fun adminNotificationDao(): AdminNotificationDao
 
     companion object {
         fun buildDatabaseCallback() = object : Callback() {

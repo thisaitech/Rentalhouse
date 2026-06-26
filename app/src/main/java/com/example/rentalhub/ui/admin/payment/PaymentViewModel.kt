@@ -6,6 +6,7 @@ import com.example.rentalhub.domain.model.Payment
 import com.example.rentalhub.domain.model.RentalMapping
 import com.example.rentalhub.domain.repository.PaymentRepository
 import com.example.rentalhub.domain.repository.RentalRepository
+import com.example.rentalhub.domain.usecase.NotifyRentPaymentUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -18,7 +19,8 @@ import javax.inject.Inject
 @HiltViewModel
 class PaymentViewModel @Inject constructor(
     private val paymentRepository: PaymentRepository,
-    private val rentalRepository: RentalRepository
+    private val rentalRepository: RentalRepository,
+    private val notifyRentPaymentUseCase: NotifyRentPaymentUseCase
 ) : ViewModel() {
 
     val payments: StateFlow<List<Payment>> = paymentRepository.getAll()
@@ -46,7 +48,8 @@ class PaymentViewModel @Inject constructor(
 
     fun recordPayment(payment: Payment) {
         viewModelScope.launch {
-            paymentRepository.insert(payment)
+            val id = paymentRepository.insert(payment)
+            notifyRentPaymentUseCase(payment.copy(id = id))
         }
     }
 }

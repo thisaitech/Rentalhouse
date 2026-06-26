@@ -2,13 +2,16 @@ package com.example.rentalhub.ui.customer.payment
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.rentalhub.domain.model.BillStatus
 import com.example.rentalhub.domain.model.Payment
 import com.example.rentalhub.domain.model.PaymentMethod
 import com.example.rentalhub.domain.model.PaymentStatus
 import com.example.rentalhub.domain.model.RentalMapping
+import com.example.rentalhub.domain.repository.BillRepository
 import com.example.rentalhub.domain.repository.CustomerRepository
 import com.example.rentalhub.domain.repository.PaymentRepository
 import com.example.rentalhub.domain.repository.RentalRepository
+import com.example.rentalhub.domain.usecase.NotifyRentPaymentUseCase
 import com.example.rentalhub.domain.util.RentFineCalculator
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -38,7 +41,9 @@ data class CustomerPaymentState(
 class CustomerPaymentViewModel @Inject constructor(
     private val rentalRepository: RentalRepository,
     private val paymentRepository: PaymentRepository,
-    private val customerRepository: CustomerRepository
+    private val customerRepository: CustomerRepository,
+    private val billRepository: BillRepository,
+    private val notifyRentPaymentUseCase: NotifyRentPaymentUseCase
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(CustomerPaymentState())
@@ -98,7 +103,17 @@ class CustomerPaymentViewModel @Inject constructor(
                 paymentMethod = try { PaymentMethod.valueOf(s.selectedMethod) } catch (e: Exception) { PaymentMethod.UPI },
                 status = PaymentStatus.SUCCESS
             )
-            paymentRepository.insert(payment)
+            val id = paymentRepository.insert(payment)
+            notifyRentPaymentUseCase(payment.copy(id = id))
+
+            val unpaidBills = billRepository.getByRentalMappingId(mapping.id)
+                .catch { emit(emptyList()) }
+                .firstOrNull()
+                .orEmpty()
+                .filter { it.status == BillStatus.UNPAID }
+            unpaidBills.forEach { bill ->
+                billRepository.update(bill.copy(status = BillStatus.PAID))
+            }
         }
     }
 

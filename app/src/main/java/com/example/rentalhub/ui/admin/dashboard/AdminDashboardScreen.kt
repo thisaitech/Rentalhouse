@@ -25,6 +25,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.rentalhub.ui.admin.notifications.AdminNotificationBell
+import com.example.rentalhub.ui.admin.notifications.AdminNotificationPanelSheet
 import com.example.rentalhub.theme.*
 import com.example.rentalhub.domain.model.PropertyType
 import com.example.rentalhub.ui.components.PaymentCard
@@ -50,14 +52,33 @@ fun AdminDashboardScreen(
     onTotalPropertiesClick: () -> Unit = {},
     onOccupiedClick: () -> Unit = {},
     onVacantClick: () -> Unit = {},
-    onCollectionsClick: () -> Unit = {}
+    onCollectionsClick: () -> Unit = {},
+    onNotificationsClick: () -> Unit = {}
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val notificationViewModel: com.example.rentalhub.ui.admin.notifications.AdminNotificationViewModel = hiltViewModel()
+    val unreadCount by notificationViewModel.unreadCount.collectAsStateWithLifecycle()
+    val recentNotifications by notificationViewModel.recentNotifications.collectAsStateWithLifecycle()
+    var showNotificationPanel by remember { mutableStateOf(false) }
     val dateFormat = SimpleDateFormat("dd MMM yyyy", Locale.getDefault())
     val currentDate = dateFormat.format(Date())
     var showPropertyTypeDialog by remember { mutableStateOf(false) }
     var showUnpaidRentDialog by remember { mutableStateOf(false) }
     val unpaidCount = uiState.overdueAlerts.size
+
+    if (showNotificationPanel) {
+        AdminNotificationPanelSheet(
+            notifications = recentNotifications,
+            onDismiss = { showNotificationPanel = false },
+            onMarkAllRead = { notificationViewModel.markAllAsRead() },
+            onMarkRead = { notificationViewModel.markAsRead(it) },
+            onDelete = { notificationViewModel.deleteNotification(it) },
+            onViewAll = {
+                showNotificationPanel = false
+                onNotificationsClick()
+            }
+        )
+    }
 
     if (showUnpaidRentDialog) {
         AlertDialog(
@@ -133,6 +154,10 @@ fun AdminDashboardScreen(
                     )
                 },
                 actions = {
+                    AdminNotificationBell(
+                        unreadCount = unreadCount,
+                        onClick = { showNotificationPanel = true }
+                    )
                     IconButton(onClick = onProfileClick) {
                         Icon(Icons.Default.AccountCircle, contentDescription = "Profile", tint = TextPrimary)
                     }

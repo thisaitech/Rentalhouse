@@ -25,6 +25,9 @@ class PaymentHistoryViewModel @Inject constructor(
     private val _payments = MutableStateFlow<List<Payment>>(emptyList())
     val payments: StateFlow<List<Payment>> = _payments.asStateFlow()
 
+    private val _selectedPayment = MutableStateFlow<Payment?>(null)
+    val selectedPayment: StateFlow<Payment?> = _selectedPayment.asStateFlow()
+
     fun loadHistory(userId: Long) {
         viewModelScope.launch {
             val customer = customerRepository.getByIdSync(userId) ?: return@launch
@@ -37,6 +40,12 @@ class PaymentHistoryViewModel @Inject constructor(
                 allPayments.addAll(rentalPayments)
             }
             _payments.value = allPayments.sortedByDescending { it.paymentDate }
+        }
+    }
+
+    fun loadPayment(paymentId: Long) {
+        viewModelScope.launch {
+            _selectedPayment.value = paymentRepository.getByIdSync(paymentId)
         }
     }
 }

@@ -83,4 +83,13 @@ object DatabaseModule {
     @Provides
     @Singleton
     fun provideUtilityDao(database: RentalDatabase): UtilityDao = database.utilityDao()
+
+    @Provides
+    @Singleton
+    fun provideBillDao(database: RentalDatabase): BillDao = database.billDao()
+
+    @Provides
+    @Singleton
+    fun provideAdminNotificationDao(database: RentalDatabase): AdminNotificationDao =
+        database.adminNotificationDao()
 }
