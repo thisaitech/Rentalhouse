@@ -31,6 +31,7 @@ import com.example.rentalhub.theme.*
 import com.example.rentalhub.ui.components.AppBackTopBar
 import com.example.rentalhub.ui.components.AppTextFieldShape
 import com.example.rentalhub.ui.components.GradientButton
+import com.example.rentalhub.ui.components.LogoutButton
 import com.example.rentalhub.ui.components.appTextFieldColors
 import com.example.rentalhub.ui.theme.SlideUpFadeIn
 import com.example.rentalhub.ui.theme.UiDimens
@@ -44,6 +45,7 @@ import java.util.Locale
 fun CustomerProfileScreen(
     customerId: Long,
     onBack: () -> Unit,
+    onLogout: () -> Unit = {},
     viewModel: CustomerProfileViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -249,7 +251,11 @@ fun CustomerProfileScreen(
                             ProfileInfoRow("Address", property.address)
                             uiState.rentalMapping?.let { rental ->
                                 ProfileInfoRow("Monthly Rent", "₹${rental.monthlyRent}")
-                                ProfileInfoRow("Due Day", "${rental.dueDay} of each month")
+                                ProfileInfoRow(
+                                    "Due Day",
+                                    if (rental.dueDay >= 28) "End of each month"
+                                    else "${rental.dueDay} of each month"
+                                )
                                 ProfileInfoRow("Lease Start", dateFormat.format(Date(rental.rentStartDate)))
                                 rental.leaseEndDate?.let { endDate ->
                                     ProfileInfoRow("Lease End", dateFormat.format(Date(endDate)))
@@ -277,6 +283,12 @@ fun CustomerProfileScreen(
                 modifier = Modifier.fillMaxWidth(),
                 enabled = !uiState.isSaving
             )
+
+            Spacer(modifier = Modifier.height(UiDimens.sectionSpacing))
+
+            LogoutButton(onLogout = onLogout)
+
+            Spacer(modifier = Modifier.height(UiDimens.screenVertical))
         }
     }
 }

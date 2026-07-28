@@ -33,7 +33,7 @@ enum class PropertyType {
         APARTMENT -> "Apartment"
         VILLA -> "Villa"
         SHOP -> "Shop"
-        COMMERCIAL -> "Commercial"
+        COMMERCIAL -> "Commercial Unit"
     }
 
     companion object {

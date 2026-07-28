@@ -8,7 +8,8 @@ import java.util.Calendar
 import java.util.Locale
 
 object RentRules {
-    const val DEFAULT_DUE_DAY = 5
+    /** Last day of the month (31 clamps to 28/29/30 automatically). */
+    const val DEFAULT_DUE_DAY = 31
     const val DEFAULT_GRACE_PERIOD_DAYS = 0
     const val DEFAULT_FINE_PER_DAY = 50.0
 }
@@ -64,13 +65,40 @@ object RentFineCalculator {
         while (isSameOrBeforeMonth(monthCursor, now)) {
             val monthKey = monthKeyFormat.format(monthCursor.time)
             if (!paidMonths.contains(monthKey)) {
-                val lateDays = lateDaysForMonth(
+                var lateDays = lateDaysForMonth(
                     monthCursor.get(Calendar.YEAR),
                     monthCursor.get(Calendar.MONTH),
                     rental.dueDay,
                     rental.gracePeriodDays,
                     now
                 )
+                // Never accrue fine for days before the tenant actually started the lease.
+                if (monthCursor.get(Calendar.YEAR) == startCal.get(Calendar.YEAR) &&
+                    monthCursor.get(Calendar.MONTH) == startCal.get(Calendar.MONTH)
+                ) {
+                    val leaseStartDay = startOfDay(
+                        Calendar.getInstance().apply { timeInMillis = rental.rentStartDate }
+                    )
+                    val dueCal = Calendar.getInstance().apply {
+                        set(Calendar.YEAR, monthCursor.get(Calendar.YEAR))
+                        set(Calendar.MONTH, monthCursor.get(Calendar.MONTH))
+                        set(
+                            Calendar.DAY_OF_MONTH,
+                            minOf(rental.dueDay, getActualMaximum(Calendar.DAY_OF_MONTH))
+                        )
+                        clearTime()
+                    }
+                    val lateStart = dueCal.clone() as Calendar
+                    lateStart.add(Calendar.DAY_OF_MONTH, 1 + rental.gracePeriodDays)
+                    if (leaseStartDay.after(lateStart)) {
+                        // Occupancy began after the normal late window — fine from day after move-in.
+                        lateDays = if (!now.after(leaseStartDay)) {
+                            0
+                        } else {
+                            daysBetween(leaseStartDay, now)
+                        }
+                    }
+                }
                 totalFine += lateDays * rental.finePerDay
             }
             monthCursor.add(Calendar.MONTH, 1)

@@ -15,12 +15,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
+import com.example.rentalhub.domain.model.PaymentMethod
 import com.example.rentalhub.ui.admin.customer.AddEditCustomerScreen
 import com.example.rentalhub.ui.admin.customer.CustomerDetailScreen
 import com.example.rentalhub.ui.admin.customer.CustomerListScreen
@@ -41,6 +43,9 @@ import com.example.rentalhub.ui.admin.reports.ReportsScreen
 import com.example.rentalhub.ui.admin.utility.AddUtilityScreen
 import com.example.rentalhub.ui.admin.utility.UtilityManagementScreen
 import com.example.rentalhub.ui.auth.LoginScreen
+import com.example.rentalhub.ui.auth.SessionViewModel
+import com.example.rentalhub.ui.auth.SplashDestination
+import com.example.rentalhub.ui.auth.SplashScreen
 import com.example.rentalhub.ui.components.RentalBottomBar
 import com.example.rentalhub.ui.customer.dashboard.CustomerDashboardScreen
 import com.example.rentalhub.ui.customer.history.PaymentHistoryScreen
@@ -56,7 +61,8 @@ import com.example.rentalhub.ui.customer.utility.CustomerUtilityScreen
  */
 @Composable
 fun RentalNavHost(
-    navController: NavHostController = rememberNavController()
+    navController: NavHostController = rememberNavController(),
+    sessionViewModel: SessionViewModel = hiltViewModel()
 ) {
     var isAdmin by remember { mutableStateOf<Boolean?>(null) }
     var loggedInUserId by remember { mutableStateOf(0L) }
@@ -73,6 +79,41 @@ fun RentalNavHost(
                 && !currentRoute.contains("BillDetail")
                 && !currentRoute.contains("AdminNotifications")
                 && !currentRoute.contains("Profile")
+    }
+
+    fun enterApp(userId: Long, admin: Boolean) {
+        loggedInUserId = userId
+        isAdmin = admin
+        selectedTab = 0
+    }
+
+    /**
+     * Leaves a destination the current role may not view. Falls back to the login
+     * screen when there is nothing signed in to return to.
+     */
+    fun exitGuardedRoute() {
+        val home = when (isAdmin) {
+            true -> AdminDashboardRoute
+            false -> CustomerDashboardRoute
+            null -> LoginRoute
+        }
+        selectedTab = 0
+        navController.navigate(home) {
+            popUpTo(navController.graph.id) { inclusive = true }
+            launchSingleTop = true
+        }
+    }
+
+    /** Clears the stored session and rewinds the whole back stack to the login screen. */
+    fun logout() {
+        sessionViewModel.logout()
+        isAdmin = null
+        loggedInUserId = 0L
+        selectedTab = 0
+        navController.navigate(LoginRoute) {
+            popUpTo(navController.graph.id) { inclusive = true }
+            launchSingleTop = true
+        }
     }
 
     Scaffold(
@@ -124,7 +165,7 @@ fun RentalNavHost(
     ) { paddingValues ->
         NavHost(
             navController = navController,
-            startDestination = LoginRoute,
+            startDestination = SplashRoute,
             modifier = Modifier.padding(paddingValues),
             enterTransition = {
                 fadeIn(animationSpec = tween(380, easing = FastOutSlowInEasing)) + slideIntoContainer(
@@ -152,27 +193,46 @@ fun RentalNavHost(
             }
         ) {
             // ===== AUTH =====
-            composable<LoginRoute> {
-                LoginScreen(
-                    onLoginSuccess = { userId, role ->
-                        loggedInUserId = userId
-                        isAdmin = role == "ADMIN"
-                        selectedTab = 0
-                        if (role == "ADMIN") {
-                            navController.navigate(AdminDashboardRoute) {
-                                popUpTo(LoginRoute) { inclusive = true }
+            composable<SplashRoute> {
+                SplashScreen(
+                    onNavigate = { destination ->
+                        when (destination) {
+                            is SplashDestination.Login -> navController.navigate(LoginRoute) {
+                                popUpTo(SplashRoute) { inclusive = true }
                             }
-                        } else {
-                            navController.navigate(CustomerDashboardRoute) {
-                                popUpTo(LoginRoute) { inclusive = true }
+                            is SplashDestination.Admin -> {
+                                enterApp(destination.userId, admin = true)
+                                navController.navigate(AdminDashboardRoute) {
+                                    popUpTo(SplashRoute) { inclusive = true }
+                                }
+                            }
+                            is SplashDestination.Customer -> {
+                                enterApp(destination.customerId, admin = false)
+                                navController.navigate(CustomerDashboardRoute) {
+                                    popUpTo(SplashRoute) { inclusive = true }
+                                }
                             }
                         }
                     }
                 )
             }
 
+            composable<LoginRoute> {
+                LoginScreen(
+                    onLoginSuccess = { userId, role ->
+                        val admin = role == "ADMIN"
+                        enterApp(userId, admin)
+                        navController.navigate(
+                            if (admin) AdminDashboardRoute else CustomerDashboardRoute
+                        ) {
+                            popUpTo(LoginRoute) { inclusive = true }
+                        }
+                    }
+                )
+            }
+
             // ===== ADMIN SCREENS =====
-            composable<AdminDashboardRoute> {
+            roleGuarded<AdminDashboardRoute>({ isAdmin == true }, ::exitGuardedRoute) {
                 AdminDashboardScreen(
                     onPropertyClick = { navController.navigate(PropertyDetailRoute(it)) },
                     onAddProperty = { type ->
@@ -218,21 +278,22 @@ fun RentalNavHost(
                 )
             }
 
-            composable<AdminNotificationsRoute> {
+            roleGuarded<AdminNotificationsRoute>({ isAdmin == true }, ::exitGuardedRoute) {
                 AdminNotificationsScreen(
                     onBack = { navController.popBackStack() }
                 )
             }
 
-            composable<AdminProfileRoute> { backStackEntry ->
+            roleGuarded<AdminProfileRoute>({ isAdmin == true }, ::exitGuardedRoute) { backStackEntry ->
                 val route = backStackEntry.toRoute<AdminProfileRoute>()
                 AdminProfileScreen(
                     userId = route.userId,
-                    onBack = { navController.popBackStack() }
+                    onBack = { navController.popBackStack() },
+                    onLogout = ::logout
                 )
             }
 
-            composable<PropertyListRoute> { backStackEntry ->
+            roleGuarded<PropertyListRoute>({ isAdmin == true }, ::exitGuardedRoute) { backStackEntry ->
                 val route = backStackEntry.toRoute<PropertyListRoute>()
                 PropertyListScreen(
                     onPropertyClick = { navController.navigate(PropertyDetailRoute(it)) },
@@ -248,7 +309,7 @@ fun RentalNavHost(
                 )
             }
 
-            composable<PropertyDetailRoute> { backStackEntry ->
+            roleGuarded<PropertyDetailRoute>({ isAdmin == true }, ::exitGuardedRoute) { backStackEntry ->
                 val route = backStackEntry.toRoute<PropertyDetailRoute>()
                 PropertyDetailScreen(
                     propertyId = route.propertyId,
@@ -259,7 +320,7 @@ fun RentalNavHost(
                 )
             }
 
-            composable<AddEditPropertyRoute> { backStackEntry ->
+            roleGuarded<AddEditPropertyRoute>({ isAdmin == true }, ::exitGuardedRoute) { backStackEntry ->
                 val route = backStackEntry.toRoute<AddEditPropertyRoute>()
                 val safePropertyId = if (route.propertyId == -1L) null else route.propertyId
                 AddEditPropertyScreen(
@@ -270,7 +331,7 @@ fun RentalNavHost(
                 )
             }
 
-            composable<CustomerListRoute> {
+            roleGuarded<CustomerListRoute>({ isAdmin == true }, ::exitGuardedRoute) {
                 CustomerListScreen(
                     onCustomerClick = { navController.navigate(CustomerDetailRoute(it)) },
                     onAddCustomer = { navController.navigate(AddEditCustomerRoute()) },
@@ -283,7 +344,7 @@ fun RentalNavHost(
                 )
             }
 
-            composable<CustomerDetailRoute> { backStackEntry ->
+            roleGuarded<CustomerDetailRoute>({ isAdmin == true }, ::exitGuardedRoute) { backStackEntry ->
                 val route = backStackEntry.toRoute<CustomerDetailRoute>()
                 CustomerDetailScreen(
                     customerId = route.customerId,
@@ -293,7 +354,7 @@ fun RentalNavHost(
                 )
             }
 
-            composable<AddEditCustomerRoute> { backStackEntry ->
+            roleGuarded<AddEditCustomerRoute>({ isAdmin == true }, ::exitGuardedRoute) { backStackEntry ->
                 val route = backStackEntry.toRoute<AddEditCustomerRoute>()
                 val safeCustomerId = if (route.customerId == -1L) null else route.customerId
                 AddEditCustomerScreen(
@@ -303,7 +364,7 @@ fun RentalNavHost(
                 )
             }
 
-            composable<RentalMappingListRoute> {
+            roleGuarded<RentalMappingListRoute>({ isAdmin == true }, ::exitGuardedRoute) {
                 RentalMappingScreen(
                     onAddMapping = { navController.navigate(AddEditRentalRoute()) },
                     onMappingClick = { navController.navigate(AddEditRentalRoute(it)) },
@@ -311,7 +372,7 @@ fun RentalNavHost(
                 )
             }
 
-            composable<AddEditRentalRoute> { backStackEntry ->
+            roleGuarded<AddEditRentalRoute>({ isAdmin == true }, ::exitGuardedRoute) { backStackEntry ->
                 val route = backStackEntry.toRoute<AddEditRentalRoute>()
                 val safeMappingId = if (route.mappingId == -1L) null else route.mappingId
                 val safePrefillCustomerId = if (route.prefillCustomerId == -1L) null else route.prefillCustomerId
@@ -325,21 +386,21 @@ fun RentalNavHost(
                 )
             }
 
-            composable<UtilityManagementRoute> {
+            roleGuarded<UtilityManagementRoute>({ isAdmin == true }, ::exitGuardedRoute) {
                 UtilityManagementScreen(
                     onAddUtility = { navController.navigate(AddUtilityRoute) },
                     onBack = { navController.popBackStack() }
                 )
             }
 
-            composable<AddUtilityRoute> {
+            roleGuarded<AddUtilityRoute>({ isAdmin == true }, ::exitGuardedRoute) {
                 AddUtilityScreen(
                     onBack = { navController.popBackStack() },
                     onSaved = { navController.popBackStack() }
                 )
             }
 
-            composable<BillListRoute> {
+            roleGuarded<BillListRoute>({ isAdmin == true }, ::exitGuardedRoute) {
                 BillListScreen(
                     onBack = {
                         selectedTab = 0
@@ -352,7 +413,7 @@ fun RentalNavHost(
                 )
             }
 
-            composable<BillDetailRoute> { backStackEntry ->
+            roleGuarded<BillDetailRoute>({ isAdmin == true }, ::exitGuardedRoute) { backStackEntry ->
                 val route = backStackEntry.toRoute<BillDetailRoute>()
                 BillDetailScreen(
                     billId = route.billId,
@@ -360,7 +421,7 @@ fun RentalNavHost(
                 )
             }
 
-            composable<PaymentListRoute> {
+            roleGuarded<PaymentListRoute>({ isAdmin == true }, ::exitGuardedRoute) {
                 PaymentListScreen(
                     onNavigateToDetail = { navController.navigate(PaymentDetailRoute(it)) },
                     onAddPayment = { navController.navigate(AddPaymentRoute) },
@@ -373,14 +434,14 @@ fun RentalNavHost(
                 )
             }
             
-            composable<AddPaymentRoute> {
+            roleGuarded<AddPaymentRoute>({ isAdmin == true }, ::exitGuardedRoute) {
                 AddPaymentScreen(
                     onBack = { navController.popBackStack() },
                     onSaved = { navController.popBackStack() }
                 )
             }
 
-            composable<PaymentDetailRoute> { backStackEntry ->
+            roleGuarded<PaymentDetailRoute>({ isAdmin == true }, ::exitGuardedRoute) { backStackEntry ->
                 val route = backStackEntry.toRoute<PaymentDetailRoute>()
                 PaymentDetailScreen(
                     paymentId = route.paymentId,
@@ -388,7 +449,7 @@ fun RentalNavHost(
                 )
             }
 
-            composable<ReportsRoute> {
+            roleGuarded<ReportsRoute>({ isAdmin == true }, ::exitGuardedRoute) {
                 ReportsScreen(
                     onBack = {
                         selectedTab = 0
@@ -435,7 +496,7 @@ fun RentalNavHost(
             }
 
             // ===== CUSTOMER SCREENS =====
-            composable<CustomerDashboardRoute> {
+            roleGuarded<CustomerDashboardRoute>({ isAdmin == false }, ::exitGuardedRoute) {
                 CustomerDashboardScreen(
                     userId = loggedInUserId.toLong(),
                     onPayNow = {
@@ -446,21 +507,26 @@ fun RentalNavHost(
                         selectedTab = 1
                         navController.navigate(CustomerUtilityRoute)
                     },
+                    onViewHistory = {
+                        selectedTab = 3
+                        navController.navigate(PaymentHistoryRoute)
+                    },
                     onProfileClick = {
                         navController.navigate(CustomerProfileRoute(loggedInUserId))
                     }
                 )
             }
 
-            composable<CustomerProfileRoute> { backStackEntry ->
+            roleGuarded<CustomerProfileRoute>({ isAdmin == false }, ::exitGuardedRoute) { backStackEntry ->
                 val route = backStackEntry.toRoute<CustomerProfileRoute>()
                 CustomerProfileScreen(
                     customerId = route.customerId,
-                    onBack = { navController.popBackStack() }
+                    onBack = { navController.popBackStack() },
+                    onLogout = ::logout
                 )
             }
 
-            composable<CustomerUtilityRoute> {
+            roleGuarded<CustomerUtilityRoute>({ isAdmin == false }, ::exitGuardedRoute) {
                 CustomerUtilityScreen(
                     userId = loggedInUserId.toLong(),
                     onBack = {
@@ -477,11 +543,11 @@ fun RentalNavHost(
                 )
             }
 
-            composable<CustomerPaymentRoute> {
+            roleGuarded<CustomerPaymentRoute>({ isAdmin == false }, ::exitGuardedRoute) {
                 CustomerPaymentScreen(
-                    userId = loggedInUserId.toLong(),
-                    onProceedToGateway = {
-                        navController.navigate(PaymentGatewayRoute)
+                    userId = loggedInUserId,
+                    onProceedToGateway = { method ->
+                        navController.navigate(PaymentGatewayRoute(method.name))
                     },
                     onBack = {
                         selectedTab = 0
@@ -492,19 +558,26 @@ fun RentalNavHost(
                 )
             }
 
-            composable<PaymentGatewayRoute> {
+            roleGuarded<PaymentGatewayRoute>({ isAdmin == false }, ::exitGuardedRoute) { backStackEntry ->
+                val route = backStackEntry.toRoute<PaymentGatewayRoute>()
                 PaymentGatewayScreen(
+                    userId = loggedInUserId,
+                    method = PaymentMethod.fromString(route.method),
                     onPaymentComplete = {
                         selectedTab = 1
                         navController.navigate(CustomerUtilityRoute) {
-                            popUpTo(PaymentGatewayRoute) { inclusive = true }
+                            popUpTo(CustomerDashboardRoute)
+                            launchSingleTop = true
                         }
+                    },
+                    onViewReceipt = { paymentId ->
+                        navController.navigate(ReceiptRoute(paymentId))
                     },
                     onBack = { navController.popBackStack() }
                 )
             }
 
-            composable<PaymentHistoryRoute> {
+            roleGuarded<PaymentHistoryRoute>({ isAdmin == false }, ::exitGuardedRoute) {
                 PaymentHistoryScreen(
                     userId = loggedInUserId.toLong(),
                     onViewReceipt = { navController.navigate(ReceiptRoute(it)) },
@@ -517,7 +590,7 @@ fun RentalNavHost(
                 )
             }
 
-            composable<ReceiptRoute> { backStackEntry ->
+            roleGuarded<ReceiptRoute>({ isAdmin == false }, ::exitGuardedRoute) { backStackEntry ->
                 val route = backStackEntry.toRoute<ReceiptRoute>()
                 ReceiptScreen(
                     paymentId = route.paymentId,

@@ -2,6 +2,7 @@ package com.example.rentalhub.ui.auth
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.rentalhub.data.security.SessionManager
 import com.example.rentalhub.domain.model.UserRole
 import com.example.rentalhub.domain.repository.AuthRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -16,6 +17,7 @@ data class LoginUiState(
     val username: String = "",
     val password: String = "",
     val selectedRole: UserRole = UserRole.ADMIN,
+    val rememberMe: Boolean = true,
     val isLoading: Boolean = false,
     val errorMessage: String? = null,
     val isLoggedIn: Boolean = false,
@@ -26,10 +28,13 @@ data class LoginUiState(
 
 @HiltViewModel
 class LoginViewModel @Inject constructor(
-    private val authRepository: AuthRepository
+    private val authRepository: AuthRepository,
+    private val sessionManager: SessionManager
 ) : ViewModel() {
 
-    private val _uiState = MutableStateFlow(LoginUiState())
+    private val _uiState = MutableStateFlow(
+        LoginUiState(username = sessionManager.lastUsername())
+    )
     val uiState: StateFlow<LoginUiState> = _uiState.asStateFlow()
 
     fun onUsernameChange(username: String) {
@@ -42,6 +47,10 @@ class LoginViewModel @Inject constructor(
 
     fun onRoleSelect(role: UserRole) {
         _uiState.update { it.copy(selectedRole = role, errorMessage = null) }
+    }
+
+    fun onRememberMeChange(remember: Boolean) {
+        _uiState.update { it.copy(rememberMe = remember) }
     }
 
     fun togglePasswordVisibility() {
@@ -64,40 +73,43 @@ class LoginViewModel @Inject constructor(
             _uiState.update { it.copy(isLoading = true, errorMessage = null) }
             try {
                 val username = state.username.trim()
-                val password = state.password.trim()
-                val user = authRepository.login(username, password)
-                if (user != null) {
-                    if (user.role == state.selectedRole) {
+                val user = authRepository.login(username, state.password.trim())
+                when {
+                    user == null -> _uiState.update {
+                        it.copy(isLoading = false, errorMessage = "Invalid username or password")
+                    }
+
+                    user.role != state.selectedRole -> _uiState.update {
+                        it.copy(
+                            isLoading = false,
+                            errorMessage = "This account doesn't have ${roleAccessLabel(state.selectedRole)} access"
+                        )
+                    }
+
+                    user.role == UserRole.CUSTOMER && user.customerId == null -> _uiState.update {
+                        it.copy(
+                            isLoading = false,
+                            errorMessage = "This tenant login isn't linked to a tenant record yet. Ask the owner to re-create it."
+                        )
+                    }
+
+                    else -> {
+                        sessionManager.save(user, state.rememberMe)
+                        sessionManager.rememberLastUsername(username)
                         _uiState.update {
                             it.copy(
                                 isLoading = false,
                                 isLoggedIn = true,
                                 userRole = user.role,
+                                password = "",
                                 userId = if (user.role == UserRole.CUSTOMER) user.customerId else user.id
                             )
                         }
-                    } else {
-                        _uiState.update {
-                            it.copy(
-                                isLoading = false,
-                                errorMessage = "You don't have ${roleAccessLabel(state.selectedRole)} access"
-                            )
-                        }
-                    }
-                } else {
-                    _uiState.update {
-                        it.copy(
-                            isLoading = false,
-                            errorMessage = "Invalid username or password"
-                        )
                     }
                 }
             } catch (e: Exception) {
                 _uiState.update {
-                    it.copy(
-                        isLoading = false,
-                        errorMessage = e.message ?: "An error occurred"
-                    )
+                    it.copy(isLoading = false, errorMessage = e.message ?: "Something went wrong")
                 }
             }
         }

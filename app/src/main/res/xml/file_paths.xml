@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <paths>
     <cache-path name="bill_pdfs" path="bills/" />
+    <cache-path name="receipt_pdfs" path="receipts/" />
+    <cache-path name="report_files" path="reports/" />
 </paths>

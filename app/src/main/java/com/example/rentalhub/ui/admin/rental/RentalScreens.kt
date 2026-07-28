@@ -10,7 +10,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.EventNote
+import androidx.compose.material.icons.filled.Description
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -23,7 +25,6 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.rentalhub.domain.model.RentalMapping
 import com.example.rentalhub.theme.*
-import androidx.compose.material.icons.filled.Description
 import com.example.rentalhub.ui.components.EmptyStateView
 import com.example.rentalhub.ui.components.GradientButton
 import java.text.SimpleDateFormat
@@ -140,7 +141,11 @@ fun LeaseMappingCard(
             Spacer(modifier = Modifier.height(8.dp))
             Text("Rent: ₹${mapping.monthlyRent}/month", color = Teal)
             Text("Started: ${sdf.format(Date(mapping.rentStartDate))}", color = Color.Gray, fontSize = 12.sp)
-            Text("Due Day: ${mapping.dueDay} | Grace: ${mapping.gracePeriodDays} days | Fine: ₹${mapping.finePerDay}/day", color = Color.Gray, fontSize = 12.sp)
+            Text(
+                "Due: ${if (mapping.dueDay >= 28) "Month end" else "Day ${mapping.dueDay}"} | Grace: ${mapping.gracePeriodDays} days | Fine: ₹${mapping.finePerDay}/day",
+                color = Color.Gray,
+                fontSize = 12.sp
+            )
             if (mapping.isActive) {
                 Spacer(modifier = Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
@@ -168,25 +173,50 @@ fun AddEditRentalScreen(
     val properties by viewModel.properties.collectAsStateWithLifecycle()
 
     val existing = mappings.find { it.id == mappingId }
+    var hydratedExisting by remember(mappingId) { mutableStateOf(false) }
 
     var selectedCustomerId by remember { mutableStateOf(existing?.customerId ?: prefillCustomerId) }
     var selectedPropertyId by remember { mutableStateOf(existing?.propertyIdRef ?: prefillPropertyId) }
     var rent by remember { mutableStateOf(existing?.monthlyRent?.toString() ?: "") }
     var deposit by remember { mutableStateOf(existing?.depositAmount?.toString() ?: "") }
     var fine by remember { mutableStateOf(existing?.finePerDay?.toString() ?: "50") }
-    var dueDay by remember { mutableStateOf(existing?.dueDay?.toString() ?: "5") }
+    var dueDay by remember { mutableStateOf(existing?.dueDay?.toString() ?: "31") }
     var gracePeriod by remember { mutableStateOf(existing?.gracePeriodDays?.toString() ?: "0") }
     var startDateMs by remember { mutableStateOf(existing?.rentStartDate ?: System.currentTimeMillis()) }
-    var endDateMs by remember {
-        mutableStateOf(
-            existing?.leaseEndDate ?: Calendar.getInstance().apply {
-                timeInMillis = existing?.rentStartDate ?: System.currentTimeMillis()
-                add(Calendar.YEAR, 1)
-            }.timeInMillis
-        )
-    }
+    // Empty by default on new leases; only set when the admin chooses a date.
+    var endDateMs by remember { mutableStateOf<Long?>(existing?.leaseEndDate) }
     var showDatePicker by remember { mutableStateOf(false) }
     var showEndDatePicker by remember { mutableStateOf(false) }
+    var formError by remember { mutableStateOf<String?>(null) }
+
+    // When editing, mappings load async — fill the form once the existing lease arrives.
+    LaunchedEffect(existing) {
+        val lease = existing ?: return@LaunchedEffect
+        if (hydratedExisting) return@LaunchedEffect
+        selectedCustomerId = lease.customerId
+        selectedPropertyId = lease.propertyIdRef
+        rent = lease.monthlyRent.toString()
+        deposit = lease.depositAmount.toString()
+        fine = lease.finePerDay.toString()
+        dueDay = lease.dueDay.toString()
+        gracePeriod = lease.gracePeriodDays.toString()
+        startDateMs = lease.rentStartDate
+        endDateMs = lease.leaseEndDate
+        hydratedExisting = true
+    }
+
+    // Prefill rent + security deposit from the unit when a property is chosen / prefilled.
+    fun applyPropertyAmounts(propertyId: Long?, overwrite: Boolean) {
+        val property = properties.find { it.id == propertyId } ?: return
+        if (overwrite || rent.isBlank()) rent = property.monthlyRent.toString()
+        if (overwrite || deposit.isBlank()) deposit = property.securityDeposit.toString()
+    }
+
+    LaunchedEffect(prefillPropertyId, properties) {
+        if (mappingId == null && prefillPropertyId != null && properties.isNotEmpty()) {
+            applyPropertyAmounts(prefillPropertyId, overwrite = rent.isBlank() && deposit.isBlank())
+        }
+    }
 
     val sdf = SimpleDateFormat("dd MMM yyyy", Locale.getDefault())
     val textFieldColors = OutlinedTextFieldDefaults.colors(
@@ -215,7 +245,9 @@ fun AddEditRentalScreen(
     }
 
     if (showEndDatePicker) {
-        val endPickerState = rememberDatePickerState(initialSelectedDateMillis = endDateMs)
+        val endPickerState = rememberDatePickerState(
+            initialSelectedDateMillis = endDateMs ?: startDateMs
+        )
         DatePickerDialog(
             onDismissRequest = { showEndDatePicker = false },
             confirmButton = {
@@ -256,7 +288,10 @@ fun AddEditRentalScreen(
             var propertyExpanded by remember { mutableStateOf(false) }
 
             val selectedCustomerText = customers.find { it.id == selectedCustomerId }?.let { "${it.name} (${it.mobile})" } ?: "Select Tenant"
-            val selectedPropertyText = properties.find { it.id == selectedPropertyId }?.let { "${it.name} – ${it.type.name}" } ?: "Select Property"
+            val selectedProperty = properties.find { it.id == selectedPropertyId }
+            val selectedPropertyText = selectedProperty?.let {
+                "${it.name} – ${it.type.displayName()}"
+            } ?: "Select Property"
 
             Text("Tenant & Property", color = Teal, fontWeight = FontWeight.Bold, fontSize = 14.sp)
 
@@ -287,72 +322,154 @@ fun AddEditRentalScreen(
                 ExposedDropdownMenu(expanded = propertyExpanded, onDismissRequest = { propertyExpanded = false }) {
                     properties.filter { it.status.name == "VACANT" || existing?.propertyIdRef == it.id }.forEach { property ->
                         DropdownMenuItem(
-                            text = { Text("${property.name} (${property.type.name}) – ₹${property.monthlyRent}/mo") },
+                            text = {
+                                Text(
+                                    "${property.name} (${property.type.displayName()}) · " +
+                                        "Rent ₹${"%.0f".format(property.monthlyRent)} · " +
+                                        "Deposit ₹${"%.0f".format(property.securityDeposit)}"
+                                )
+                            },
                             onClick = {
                                 selectedPropertyId = property.id
-                                if (rent.isBlank()) rent = property.monthlyRent.toString()
+                                // Always load amounts from the unit; admin can still edit below.
+                                rent = property.monthlyRent.toString()
+                                deposit = property.securityDeposit.toString()
                                 propertyExpanded = false
+                                formError = null
                             }
                         )
                     }
                 }
             }
 
+            if (selectedProperty != null) {
+                Text(
+                    "From unit: rent ₹${"%.0f".format(selectedProperty.monthlyRent)} · " +
+                        "deposit ₹${"%.0f".format(selectedProperty.securityDeposit)} (editable below)",
+                    color = TextMuted,
+                    fontSize = 12.sp
+                )
+            }
+
             Text("Lease Terms", color = Teal, fontWeight = FontWeight.Bold, fontSize = 14.sp)
 
             OutlinedTextField(
-                value = sdf.format(Date(startDateMs)), onValueChange = {},
+                value = sdf.format(Date(startDateMs)),
+                onValueChange = {},
                 readOnly = true,
                 label = { Text("Rent Start Date") },
-                trailingIcon = { Icon(Icons.Default.EventNote, contentDescription = null, tint = Teal) },
+                trailingIcon = {
+                    IconButton(onClick = { showDatePicker = true }) {
+                        Icon(Icons.Default.EventNote, contentDescription = "Pick start date", tint = Teal)
+                    }
+                },
                 colors = textFieldColors,
-                modifier = Modifier.fillMaxWidth().clickable { showDatePicker = true }
+                modifier = Modifier.fillMaxWidth()
             )
 
             OutlinedTextField(
-                value = sdf.format(Date(endDateMs)), onValueChange = {},
+                value = endDateMs?.let { sdf.format(Date(it)) } ?: "",
+                onValueChange = {},
                 readOnly = true,
-                label = { Text("Lease End Date") },
-                trailingIcon = { Icon(Icons.Default.EventNote, contentDescription = null, tint = Teal) },
+                label = { Text("Lease End Date (optional)") },
+                placeholder = { Text("Leave empty if open-ended") },
+                trailingIcon = {
+                    Row {
+                        if (endDateMs != null) {
+                            IconButton(onClick = { endDateMs = null }) {
+                                Icon(Icons.Default.Close, contentDescription = "Clear end date", tint = TextMuted)
+                            }
+                        }
+                        IconButton(onClick = { showEndDatePicker = true }) {
+                            Icon(Icons.Default.EventNote, contentDescription = "Pick end date", tint = Teal)
+                        }
+                    }
+                },
                 colors = textFieldColors,
-                modifier = Modifier.fillMaxWidth().clickable { showEndDatePicker = true }
+                modifier = Modifier.fillMaxWidth()
             )
 
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedTextField(value = dueDay, onValueChange = { dueDay = it },
-                    label = { Text("Due Day (5th)") }, modifier = Modifier.weight(1f), colors = textFieldColors)
-                OutlinedTextField(value = gracePeriod, onValueChange = { gracePeriod = it },
-                    label = { Text("Grace (days)") }, modifier = Modifier.weight(1f), colors = textFieldColors,
-                    supportingText = { Text("0 = late fee from 6th", color = Color.Gray, fontSize = 11.sp) })
+                OutlinedTextField(
+                    value = dueDay,
+                    onValueChange = { dueDay = it.filter { ch -> ch.isDigit() }.take(2) },
+                    label = { Text("Due Day") },
+                    placeholder = { Text("31") },
+                    supportingText = {
+                        Text(
+                            "31 = end of month (auto for short months)",
+                            color = Color.Gray,
+                            fontSize = 11.sp
+                        )
+                    },
+                    modifier = Modifier.weight(1f),
+                    colors = textFieldColors
+                )
+                OutlinedTextField(
+                    value = gracePeriod,
+                    onValueChange = { gracePeriod = it.filter { ch -> ch.isDigit() }.take(3) },
+                    label = { Text("Grace (days)") },
+                    modifier = Modifier.weight(1f),
+                    colors = textFieldColors,
+                    supportingText = {
+                        Text("0 = fine from day after due", color = Color.Gray, fontSize = 11.sp)
+                    }
+                )
             }
 
-            OutlinedTextField(value = rent, onValueChange = { rent = it },
-                label = { Text("Monthly Rent (₹)") }, modifier = Modifier.fillMaxWidth(), colors = textFieldColors)
-            OutlinedTextField(value = deposit, onValueChange = { deposit = it },
-                label = { Text("Security Deposit (₹)") }, modifier = Modifier.fillMaxWidth(), colors = textFieldColors)
-            OutlinedTextField(value = fine, onValueChange = { fine = it },
-                label = { Text("Late Fee Per Day (₹50)") }, modifier = Modifier.fillMaxWidth(), colors = textFieldColors)
+            OutlinedTextField(
+                value = rent,
+                onValueChange = { rent = it.filter { ch -> ch.isDigit() || ch == '.' } },
+                label = { Text("Monthly Rent (₹)") },
+                modifier = Modifier.fillMaxWidth(),
+                colors = textFieldColors
+            )
+            OutlinedTextField(
+                value = deposit,
+                onValueChange = { deposit = it.filter { ch -> ch.isDigit() || ch == '.' } },
+                label = { Text("Security Deposit (₹)") },
+                modifier = Modifier.fillMaxWidth(),
+                colors = textFieldColors
+            )
+            OutlinedTextField(
+                value = fine,
+                onValueChange = { fine = it.filter { ch -> ch.isDigit() || ch == '.' } },
+                label = { Text("Late Fee Per Day (₹)") },
+                modifier = Modifier.fillMaxWidth(),
+                colors = textFieldColors
+            )
+
+            formError?.let {
+                Text(it, color = Red, fontSize = 13.sp)
+            }
 
             Spacer(modifier = Modifier.height(8.dp))
             GradientButton(
                 text = if (mappingId == null) "Create Lease" else "Update Lease",
                 onClick = {
-                    if (selectedCustomerId != null && selectedPropertyId != null && rent.isNotBlank()) {
-                        val mapping = RentalMapping(
-                            id = mappingId ?: 0,
-                            customerId = selectedCustomerId!!,
-                            propertyIdRef = selectedPropertyId!!,
-                            rentStartDate = startDateMs,
-                            monthlyRent = rent.toDoubleOrNull() ?: 0.0,
-                            dueDay = dueDay.toIntOrNull()?.coerceIn(1, 28) ?: 5,
-                            gracePeriodDays = gracePeriod.toIntOrNull() ?: 0,
-                            finePerDay = fine.toDoubleOrNull() ?: 50.0,
-                            depositAmount = deposit.toDoubleOrNull() ?: 0.0,
-                            leaseEndDate = endDateMs,
-                            isActive = true
-                        )
-                        if (mappingId == null) viewModel.addMapping(mapping) else viewModel.updateMapping(mapping)
-                        onSaved()
+                    when {
+                        selectedCustomerId == null -> formError = "Select a tenant"
+                        selectedPropertyId == null -> formError = "Select a property"
+                        rent.isBlank() || (rent.toDoubleOrNull() ?: 0.0) <= 0.0 ->
+                            formError = "Enter a valid monthly rent"
+                        else -> {
+                            formError = null
+                            val mapping = RentalMapping(
+                                id = mappingId ?: 0,
+                                customerId = selectedCustomerId!!,
+                                propertyIdRef = selectedPropertyId!!,
+                                rentStartDate = startDateMs,
+                                monthlyRent = rent.toDoubleOrNull() ?: 0.0,
+                                dueDay = dueDay.toIntOrNull()?.coerceIn(1, 31) ?: 31,
+                                gracePeriodDays = gracePeriod.toIntOrNull() ?: 0,
+                                finePerDay = fine.toDoubleOrNull() ?: 50.0,
+                                depositAmount = deposit.toDoubleOrNull() ?: 0.0,
+                                leaseEndDate = endDateMs,
+                                isActive = existing?.isActive ?: true
+                            )
+                            if (mappingId == null) viewModel.addMapping(mapping) else viewModel.updateMapping(mapping)
+                            onSaved()
+                        }
                     }
                 },
                 modifier = Modifier.fillMaxWidth()

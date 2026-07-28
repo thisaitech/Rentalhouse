@@ -30,6 +30,12 @@ interface PaymentDao {
     @Query("SELECT SUM(rent_amount) FROM payments WHERE status = 'SUCCESS' AND payment_date BETWEEN :startDate AND :endDate")
     fun sumCollectionsInDateRange(startDate: Long, endDate: Long): Flow<Double?>
 
+    @Query("SELECT SUM(fine_amount) FROM payments WHERE status = 'SUCCESS' AND payment_date BETWEEN :startDate AND :endDate")
+    fun sumFinesInDateRange(startDate: Long, endDate: Long): Flow<Double?>
+
+    @Query("SELECT SUM(total_paid) FROM payments WHERE status = 'SUCCESS' AND payment_date BETWEEN :startDate AND :endDate")
+    fun sumTotalPaidInDateRange(startDate: Long, endDate: Long): Flow<Double?>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(payment: PaymentEntity): Long
 

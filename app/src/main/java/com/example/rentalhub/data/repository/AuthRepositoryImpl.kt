@@ -1,8 +1,8 @@
 package com.example.rentalhub.data.repository
 
-import com.example.rentalhub.data.local.RentalDatabase
 import com.example.rentalhub.data.local.dao.UserDao
 import com.example.rentalhub.data.local.entity.UserEntity
+import com.example.rentalhub.data.security.PasswordHasher
 import com.example.rentalhub.domain.model.User
 import com.example.rentalhub.domain.model.UserRole
 import com.example.rentalhub.domain.repository.AuthRepository
@@ -11,27 +11,28 @@ import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 import javax.inject.Singleton
-import java.security.MessageDigest
 
 @Singleton
 class AuthRepositoryImpl @Inject constructor(
     private val userDao: UserDao
 ) : AuthRepository {
 
-    private fun hashPassword(password: String): String {
-        val md = MessageDigest.getInstance("SHA-256")
-        val digest = md.digest(password.toByteArray())
-        return digest.joinToString("") { "%02x".format(it) }
+    private companion object {
+        const val MIN_USERNAME_LENGTH = 3
+        const val MIN_PASSWORD_LENGTH = 6
     }
 
     override suspend fun login(username: String, password: String): User? {
-        val passwordHash = hashPassword(password)
-        val user = userDao.findByUsername(username).firstOrNull()
-        return if (user != null && user.passwordHash == passwordHash) {
-            user.toDomain()
-        } else {
-            null
+        val user = userDao.findByUsername(username.trim()).firstOrNull() ?: return null
+        if (!PasswordHasher.verify(password, user.passwordHash)) return null
+
+        // Migrate accounts still on the legacy unsalted hash the first time they sign in.
+        if (PasswordHasher.needsUpgrade(user.passwordHash)) {
+            val upgraded = user.copy(passwordHash = PasswordHasher.hash(password))
+            userDao.update(upgraded)
+            return upgraded.toDomain()
         }
+        return user.toDomain()
     }
 
     override suspend fun register(
@@ -40,14 +41,20 @@ class AuthRepositoryImpl @Inject constructor(
         role: UserRole,
         customerId: Long?
     ): Long {
-        val existing = userDao.findByUsername(username).firstOrNull()
-        if (existing != null) {
-            throw IllegalArgumentException("Username '$username' already exists")
+        val normalised = username.trim()
+        require(normalised.length >= MIN_USERNAME_LENGTH) {
+            "Username must be at least $MIN_USERNAME_LENGTH characters"
         }
-        val passwordHash = hashPassword(password)
+        require(password.length >= MIN_PASSWORD_LENGTH) {
+            "Password must be at least $MIN_PASSWORD_LENGTH characters"
+        }
+        val existing = userDao.findByUsername(normalised).firstOrNull()
+        if (existing != null) {
+            throw IllegalArgumentException("Username '$normalised' is already taken")
+        }
         val userEntity = UserEntity(
-            username = username,
-            passwordHash = passwordHash,
+            username = normalised,
+            passwordHash = PasswordHasher.hash(password),
             role = role.name,
             customerId = customerId
         )
@@ -59,16 +66,64 @@ class AuthRepositoryImpl @Inject constructor(
         oldPassword: String,
         newPassword: String
     ): Boolean {
-        val oldHash = hashPassword(oldPassword)
-        val newHash = hashPassword(newPassword)
-
+        if (newPassword.length < MIN_PASSWORD_LENGTH) return false
         val user = userDao.getById(userId).firstOrNull() ?: return false
-        return if (user.passwordHash == oldHash) {
-            userDao.update(user.copy(passwordHash = newHash))
-            true
-        } else {
-            false
+        if (!PasswordHasher.verify(oldPassword, user.passwordHash)) return false
+        userDao.update(user.copy(passwordHash = PasswordHasher.hash(newPassword)))
+        return true
+    }
+
+    override suspend fun setCustomerCredentials(
+        customerId: Long,
+        username: String,
+        newPassword: String
+    ): Result<Unit> {
+        val normalised = username.trim()
+        if (normalised.length < MIN_USERNAME_LENGTH) {
+            return Result.failure(
+                IllegalArgumentException("Username must be at least $MIN_USERNAME_LENGTH characters")
+            )
         }
+
+        val clash = userDao.findByUsername(normalised).firstOrNull()
+        val existing = userDao.getByCustomerId(customerId).firstOrNull()
+        if (clash != null && clash.id != existing?.id) {
+            return Result.failure(IllegalArgumentException("Username '$normalised' is already taken"))
+        }
+
+        if (existing == null) {
+            if (newPassword.length < MIN_PASSWORD_LENGTH) {
+                return Result.failure(
+                    IllegalArgumentException("Password must be at least $MIN_PASSWORD_LENGTH characters")
+                )
+            }
+            userDao.insert(
+                UserEntity(
+                    username = normalised,
+                    passwordHash = PasswordHasher.hash(newPassword),
+                    role = UserRole.CUSTOMER.name,
+                    customerId = customerId
+                )
+            )
+            return Result.success(Unit)
+        }
+
+        if (newPassword.isNotBlank() && newPassword.length < MIN_PASSWORD_LENGTH) {
+            return Result.failure(
+                IllegalArgumentException("Password must be at least $MIN_PASSWORD_LENGTH characters")
+            )
+        }
+        userDao.update(
+            existing.copy(
+                username = normalised,
+                passwordHash = if (newPassword.isBlank()) {
+                    existing.passwordHash
+                } else {
+                    PasswordHasher.hash(newPassword)
+                }
+            )
+        )
+        return Result.success(Unit)
     }
 
     override fun getUserById(id: Long): Flow<User?> {

@@ -1,42 +1,81 @@
 package com.example.rentalhub.domain.usecase
 
 import com.example.rentalhub.domain.model.DashboardStats
+import com.example.rentalhub.domain.model.PropertyStatus
+import com.example.rentalhub.domain.model.PropertyType
+import com.example.rentalhub.domain.repository.CustomerRepository
 import com.example.rentalhub.domain.repository.PaymentRepository
 import com.example.rentalhub.domain.repository.PropertyRepository
+import com.example.rentalhub.domain.repository.RentalRepository
+import com.example.rentalhub.util.Formatters
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import javax.inject.Inject
 
 class GetDashboardStatsUseCase @Inject constructor(
     private val propertyRepository: PropertyRepository,
-    private val paymentRepository: PaymentRepository
+    private val paymentRepository: PaymentRepository,
+    private val customerRepository: CustomerRepository,
+    private val rentalRepository: RentalRepository,
+    private val getRentDueAlertsUseCase: GetRentDueAlertsUseCase
 ) {
     operator fun invoke(): Flow<DashboardStats> {
-        val propertiesFlow = combine(
+        val now = System.currentTimeMillis()
+        val monthStart = Formatters.startOfMonth(now)
+        val monthEnd = Formatters.endOfMonth(now)
+
+        val propertyCounts = combine(
             propertyRepository.getTotalCount(),
-            propertyRepository.getCountByType(com.example.rentalhub.domain.model.PropertyType.HOUSE),
-            propertyRepository.getCountByType(com.example.rentalhub.domain.model.PropertyType.SHOP),
-            propertyRepository.getCountByStatus(com.example.rentalhub.domain.model.PropertyStatus.OCCUPIED),
-            propertyRepository.getCountByStatus(com.example.rentalhub.domain.model.PropertyStatus.VACANT)
+            propertyRepository.getCountByType(PropertyType.HOUSE),
+            propertyRepository.getCountByType(PropertyType.SHOP),
+            propertyRepository.getCountByStatus(PropertyStatus.OCCUPIED),
+            propertyRepository.getCountByStatus(PropertyStatus.VACANT)
         ) { total, houses, shops, occupied, vacant ->
-            arrayOf(total, houses, shops, occupied, vacant)
+            PropertyCounts(total, houses, shops, occupied, vacant)
         }
-        val paymentFlow = combine(
-            paymentRepository.getTotalCollections(),
-            paymentRepository.getTotalFineCollections()
+
+        val money = combine(
+            paymentRepository.getTotalCollectionsByDateRange(monthStart, monthEnd),
+            paymentRepository.getFineCollectionsByDateRange(monthStart, monthEnd)
         ) { collections, fines ->
-            arrayOf(collections ?: 0.0, fines ?: 0.0)
+            collections to fines
         }
-        return combine(propertiesFlow, paymentFlow) { pArgs, payArgs ->
+
+        val people = combine(
+            customerRepository.getAll(),
+            rentalRepository.getActiveWithDetails()
+        ) { customers, rentals ->
+            customers.size to rentals.size
+        }
+
+        return combine(
+            propertyCounts,
+            money,
+            people,
+            getRentDueAlertsUseCase()
+        ) { counts, (collections, fines), (customers, rentals), (overdue, upcoming) ->
             DashboardStats(
-                totalProperties = pArgs[0] as Int,
-                totalHouses = pArgs[1] as Int,
-                totalShops = pArgs[2] as Int,
-                occupied = pArgs[3] as Int,
-                vacant = pArgs[4] as Int,
-                monthlyCollections = payArgs[0] as Double,
-                fineCollections = payArgs[1] as Double
+                totalProperties = counts.total,
+                totalHouses = counts.houses,
+                totalShops = counts.shops,
+                occupied = counts.occupied,
+                vacant = counts.vacant,
+                maintenance = (counts.total - counts.occupied - counts.vacant).coerceAtLeast(0),
+                totalCustomers = customers,
+                activeRentals = rentals,
+                monthlyCollections = collections,
+                dueAmounts = (overdue + upcoming).sumOf { it.amountDue + it.lateFineAmount },
+                fineCollections = fines,
+                overdueAccounts = overdue.size
             )
         }
     }
+
+    private data class PropertyCounts(
+        val total: Int,
+        val houses: Int,
+        val shops: Int,
+        val occupied: Int,
+        val vacant: Int
+    )
 }

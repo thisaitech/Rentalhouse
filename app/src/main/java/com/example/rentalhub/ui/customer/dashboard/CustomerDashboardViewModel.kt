@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.rentalhub.domain.model.Customer
 import com.example.rentalhub.domain.model.EbUtility
 import com.example.rentalhub.domain.model.Payment
+import com.example.rentalhub.domain.model.PaymentStatus
 import com.example.rentalhub.domain.model.Property
 import com.example.rentalhub.domain.model.RentalMapping
 import com.example.rentalhub.domain.model.WaterUtility
@@ -15,6 +16,7 @@ import com.example.rentalhub.domain.repository.PropertyRepository
 import com.example.rentalhub.domain.repository.RentalRepository
 import com.example.rentalhub.domain.repository.UtilityRepository
 import com.example.rentalhub.domain.util.RentFineCalculator
+import com.example.rentalhub.util.Formatters
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -45,6 +47,11 @@ data class CustomerDashboardState(
     val isRentalActive: Boolean = false,
     val unpaidMonths: Int = 0,
     val profileImagePath: String? = null,
+    val nextDueDateMillis: Long = 0L,
+    val daysUntilDue: Int = 0,
+    val isOverdue: Boolean = false,
+    val totalPaidToDate: Double = 0.0,
+    val isRefreshing: Boolean = false,
     val errorMessage: String? = null
 )
 
@@ -63,13 +70,13 @@ class CustomerDashboardViewModel @Inject constructor(
 
     fun loadCustomerData(customerId: Long) {
         viewModelScope.launch {
-            _state.update { it.copy(isLoading = true, errorMessage = null) }
+            _state.update { it.copy(isLoading = !it.isRefreshing, errorMessage = null) }
             try {
                 // Load customer info
                 val customer = customerRepository.getByIdSync(customerId)
                 if (customer == null) {
                     _state.update {
-                        it.copy(isLoading = false, errorMessage = "Customer not found")
+                        it.copy(isLoading = false, isRefreshing = false, errorMessage = "Customer not found")
                     }
                     return@launch
                 }
@@ -88,6 +95,7 @@ class CustomerDashboardViewModel @Inject constructor(
                     _state.update {
                         it.copy(
                             isLoading = false,
+                            isRefreshing = false,
                             customer = customer,
                             isRentalActive = false,
                             profileImagePath = user?.profileImagePath
@@ -116,10 +124,13 @@ class CustomerDashboardViewModel @Inject constructor(
 
                 // Calculate outstanding and fine
                 val outstandingInfo = calculateOutstanding(activeRental, payments)
+                val nextDue = nextDueDate(activeRental.dueDay)
+                val daysUntilDue = Formatters.daysBetween(System.currentTimeMillis(), nextDue)
 
                 _state.update {
                     it.copy(
                         isLoading = false,
+                        isRefreshing = false,
                         customer = customer,
                         property = property,
                         rentalMapping = activeRental,
@@ -133,18 +144,39 @@ class CustomerDashboardViewModel @Inject constructor(
                         recentPayments = payments.sortedByDescending { p -> p.paymentDate }.take(5),
                         isRentalActive = activeRental.isActive,
                         unpaidMonths = outstandingInfo.third,
-                        profileImagePath = user?.profileImagePath
+                        profileImagePath = user?.profileImagePath,
+                        nextDueDateMillis = nextDue,
+                        daysUntilDue = daysUntilDue,
+                        isOverdue = outstandingInfo.second > 0.0 || outstandingInfo.third > 1,
+                        totalPaidToDate = payments
+                            .filter { p -> p.status == PaymentStatus.SUCCESS }
+                            .sumOf { p -> p.totalPaid }
                     )
                 }
             } catch (e: Exception) {
                 _state.update {
                     it.copy(
                         isLoading = false,
+                        isRefreshing = false,
                         errorMessage = e.message ?: "Failed to load data"
                     )
                 }
             }
         }
+    }
+
+    /** The upcoming rent due date: this month's due day, or next month's once it has passed. */
+    private fun nextDueDate(dueDay: Int): Long {
+        val cal = Calendar.getInstance()
+        val today = Formatters.startOfDay(System.currentTimeMillis())
+        cal.timeInMillis = today
+        cal.set(Calendar.DAY_OF_MONTH, minOf(dueDay, cal.getActualMaximum(Calendar.DAY_OF_MONTH)))
+        if (cal.timeInMillis < today) {
+            cal.set(Calendar.DAY_OF_MONTH, 1)
+            cal.add(Calendar.MONTH, 1)
+            cal.set(Calendar.DAY_OF_MONTH, minOf(dueDay, cal.getActualMaximum(Calendar.DAY_OF_MONTH)))
+        }
+        return cal.timeInMillis
     }
 
     /**
@@ -160,7 +192,7 @@ class CustomerDashboardViewModel @Inject constructor(
         val nowCal = Calendar.getInstance()
 
         val paidMonths = payments
-            .filter { it.status == com.example.rentalhub.domain.model.PaymentStatus.SUCCESS }
+            .filter { it.status == PaymentStatus.SUCCESS }
             .map { it.rentMonth }
             .toSet()
 
@@ -188,6 +220,7 @@ class CustomerDashboardViewModel @Inject constructor(
     }
 
     fun refresh(customerId: Long) {
+        _state.update { it.copy(isRefreshing = true) }
         loadCustomerData(customerId)
     }
 }

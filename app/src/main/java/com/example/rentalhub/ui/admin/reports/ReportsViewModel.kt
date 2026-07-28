@@ -2,57 +2,53 @@ package com.example.rentalhub.ui.admin.reports
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.rentalhub.domain.model.PropertyStatus
-import com.example.rentalhub.domain.model.PropertyType
-import com.example.rentalhub.domain.repository.PaymentRepository
-import com.example.rentalhub.domain.repository.PropertyRepository
-import com.example.rentalhub.domain.repository.RentalRepository
+import com.example.rentalhub.domain.model.ReportPeriod
+import com.example.rentalhub.domain.model.ReportType
+import com.example.rentalhub.domain.model.ReportsSnapshot
+import com.example.rentalhub.domain.usecase.BuildReportsSnapshotUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import javax.inject.Inject
 
+@OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class ReportsViewModel @Inject constructor(
-    private val paymentRepository: PaymentRepository,
-    private val propertyRepository: PropertyRepository,
-    private val rentalRepository: RentalRepository
+    private val buildReportsSnapshot: BuildReportsSnapshotUseCase
 ) : ViewModel() {
 
-    val totalCollections: StateFlow<Double> = paymentRepository.getTotalCollections()
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0.0)
+    private val _period = MutableStateFlow(ReportPeriod.THIS_MONTH)
+    val period: StateFlow<ReportPeriod> = _period.asStateFlow()
 
-    val totalFineCollections: StateFlow<Double> = paymentRepository.getTotalFineCollections()
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0.0)
+    private val _selectedReport = MutableStateFlow(ReportType.OVERVIEW)
+    val selectedReport: StateFlow<ReportType> = _selectedReport.asStateFlow()
 
-    val totalPayments: StateFlow<Int> = paymentRepository.getCount()
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
+    private val _isLoading = MutableStateFlow(true)
+    val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
 
-    val totalProperties: StateFlow<Int> = propertyRepository.getTotalCount()
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
+    val snapshot: StateFlow<ReportsSnapshot> = _period
+        .flatMapLatest { period -> buildReportsSnapshot(period) }
+        .onEach { _isLoading.value = false }
+        .catch {
+            _isLoading.value = false
+            emit(ReportsSnapshot())
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ReportsSnapshot())
 
-    val occupiedCount: StateFlow<Int> = propertyRepository.getCountByStatus(PropertyStatus.OCCUPIED)
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
+    fun selectPeriod(period: ReportPeriod) {
+        if (_period.value == period) return
+        _isLoading.value = true
+        _period.value = period
+    }
 
-    val vacantCount: StateFlow<Int> = propertyRepository.getCountByStatus(PropertyStatus.VACANT)
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
-
-    val houseCount: StateFlow<Int> = propertyRepository.getCountByType(PropertyType.HOUSE)
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
-
-    val apartmentCount: StateFlow<Int> = propertyRepository.getCountByType(PropertyType.APARTMENT)
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
-
-    val villaCount: StateFlow<Int> = propertyRepository.getCountByType(PropertyType.VILLA)
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
-
-    val shopCount: StateFlow<Int> = propertyRepository.getCountByType(PropertyType.SHOP)
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
-
-    val commercialCount: StateFlow<Int> = propertyRepository.getCountByType(PropertyType.COMMERCIAL)
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
-
-    val activeLeases: StateFlow<Int> = rentalRepository.getActiveCount()
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
+    fun selectReport(type: ReportType) {
+        _selectedReport.value = type
+    }
 }

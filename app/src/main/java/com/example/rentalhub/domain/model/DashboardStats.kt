@@ -14,5 +14,6 @@ data class DashboardStats(
     val activeRentals: Int = 0,
     val monthlyCollections: Double = 0.0,
     val dueAmounts: Double = 0.0,
-    val fineCollections: Double = 0.0
+    val fineCollections: Double = 0.0,
+    val overdueAccounts: Int = 0
 )

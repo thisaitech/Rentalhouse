@@ -9,7 +9,7 @@ data class RentalMapping(
     val propertyIdRef: Long,
     val rentStartDate: Long,
     val monthlyRent: Double,
-    val dueDay: Int = 5,
+    val dueDay: Int = 31, // end of month (clamped to last day of each month)
     val gracePeriodDays: Int = 0,
     val finePerDay: Double = 50.0,
     val depositAmount: Double = 0.0,

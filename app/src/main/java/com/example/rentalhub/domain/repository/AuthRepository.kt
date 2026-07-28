@@ -28,6 +28,20 @@ interface AuthRepository {
      */
     suspend fun changePassword(userId: Long, oldPassword: String, newPassword: String): Boolean
 
+    /**
+     * Admin-only credential management for a tenant account: creates the login if the
+     * customer has none, otherwise renames it and optionally resets the password.
+     * Unlike [changePassword] this does not require the tenant's current password,
+     * because the owner is issuing the credentials rather than the tenant changing them.
+     *
+     * @param newPassword blank to keep the existing password (only valid when a login exists).
+     */
+    suspend fun setCustomerCredentials(
+        customerId: Long,
+        username: String,
+        newPassword: String
+    ): Result<Unit>
+
     fun getUserById(id: Long): Flow<User?>
 
     fun getUserByCustomerId(customerId: Long): Flow<User?>

@@ -2,96 +2,121 @@ package com.example.rentalhub.util
 
 import android.content.Context
 import android.content.Intent
-import android.graphics.Paint
-import android.graphics.pdf.PdfDocument
-import android.net.Uri
-import androidx.core.content.FileProvider
 import com.example.rentalhub.domain.model.Bill
+import com.example.rentalhub.domain.model.BillStatus
+import com.example.rentalhub.util.pdf.DocumentShare
+import com.example.rentalhub.util.pdf.PdfDocumentBuilder
 import java.io.File
-import java.io.FileOutputStream
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
 object BillPdfExporter {
-    private val dateFormat = SimpleDateFormat("dd MMM yyyy", Locale.getDefault())
 
     fun sharePdf(context: Context, bill: Bill): Intent? {
         val file = createPdfFile(context, bill) ?: return null
-        val uri = FileProvider.getUriForFile(
-            context,
-            "${context.packageName}.fileprovider",
-            file
+        return DocumentShare.shareIntent(
+            context = context,
+            file = file,
+            subject = "Bill ${bill.billNumber}",
+            body = billSummaryText(bill)
         )
-        return Intent(Intent.ACTION_SEND).apply {
-            type = "application/pdf"
-            putExtra(Intent.EXTRA_STREAM, uri)
-            putExtra(Intent.EXTRA_SUBJECT, "Bill ${bill.billNumber}")
-            putExtra(Intent.EXTRA_TEXT, billSummaryText(bill))
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        }
     }
 
-    fun createPdfFile(context: Context, bill: Bill): File? {
-        return runCatching {
-            val document = PdfDocument()
-            val pageInfo = PdfDocument.PageInfo.Builder(595, 842, 1).create()
-            val page = document.startPage(pageInfo)
-            val canvas = page.canvas
-            val titlePaint = Paint().apply {
-                textSize = 20f
-                isFakeBoldText = true
-            }
-            val labelPaint = Paint().apply {
-                textSize = 12f
-                isFakeBoldText = true
-            }
-            val valuePaint = Paint().apply { textSize = 12f }
+    fun viewIntent(context: Context, bill: Bill): Intent? {
+        val file = createPdfFile(context, bill) ?: return null
+        return DocumentShare.viewIntent(context, file)
+    }
 
-            var y = 48f
-            canvas.drawText("RentalHub Monthly Bill", 40f, y, titlePaint)
-            y += 28f
+    fun saveToDownloads(context: Context, bill: Bill): String? {
+        val file = createPdfFile(context, bill) ?: return null
+        return DocumentShare.saveToDownloads(context, file, "${bill.billNumber}.pdf")
+    }
+
+    fun createPdfFile(context: Context, bill: Bill): File? = runCatching {
+        val builder = PdfDocumentBuilder()
+        builder.footer("RentalHub • Computer generated bill, no signature required.")
+        builder.header(
+            title = "Monthly Rent Bill",
+            subtitle = "RentalHub — Rental House & Shop Management",
+            documentRef = bill.billNumber
+        )
+
+        val overdue = bill.status == BillStatus.UNPAID && System.currentTimeMillis() > bill.dueDate
+        builder.statusPill(
+            text = when {
+                bill.status == BillStatus.PAID -> "Paid"
+                overdue -> "Overdue"
+                else -> "Unpaid"
+            },
+            color = when {
+                bill.status == BillStatus.PAID -> PdfDocumentBuilder.SUCCESS_GREEN
+                overdue -> PdfDocumentBuilder.DANGER_RED
+                else -> PdfDocumentBuilder.WARNING_AMBER
+            }
+        )
+
+        builder.sectionTitle("Bill Details")
+        builder.keyValueGrid(
             listOf(
-                "Bill Number" to bill.billNumber,
-                "Bill Date" to dateFormat.format(Date(bill.billDate)),
-                "Due Date" to dateFormat.format(Date(bill.dueDate)),
+                "Billing Month" to Formatters.monthKeyToLabel(bill.billingMonth),
+                "Bill Date" to Formatters.date(bill.billDate),
+                "Due Date" to Formatters.date(bill.dueDate),
+                "Bill Number" to bill.billNumber
+            )
+        )
+
+        builder.sectionTitle("Tenant & Property")
+        builder.keyValueGrid(
+            listOf(
                 "Tenant" to bill.tenantName,
-                "Property" to bill.propertyDisplay,
-                "Rent Amount" to "₹${"%.2f".format(bill.rentAmount)}",
-                "Electricity Charge" to "₹${"%.2f".format(bill.electricityCharge)}",
-                "Water Charge" to "₹${"%.2f".format(bill.waterCharge)}",
-                "Maintenance Charge" to "₹${"%.2f".format(bill.maintenanceCharge)}",
-                "Other Charges" to "₹${"%.2f".format(bill.otherCharges)}",
-                "Total Amount" to "₹${"%.2f".format(bill.totalAmount)}",
-                "Payment Status" to bill.status.name
-            ).forEach { (label, value) ->
-                canvas.drawText("$label:", 40f, y, labelPaint)
-                canvas.drawText(value, 220f, y, valuePaint)
-                y += 22f
+                "Property" to bill.propertyDisplay
+            )
+        )
+
+        builder.sectionTitle("Charges")
+        builder.table(
+            headers = listOf("Description", "Amount"),
+            rows = buildList {
+                add(listOf("Monthly rent", Formatters.currency(bill.rentAmount)))
+                if (bill.electricityCharge > 0) add(listOf("Electricity (EB)", Formatters.currency(bill.electricityCharge)))
+                if (bill.waterCharge > 0) add(listOf("Water", Formatters.currency(bill.waterCharge)))
+                if (bill.maintenanceCharge > 0) add(listOf("Maintenance", Formatters.currency(bill.maintenanceCharge)))
+                if (bill.otherCharges > 0) add(listOf("Other charges", Formatters.currency(bill.otherCharges)))
+            },
+            weights = listOf(0.72f, 0.28f),
+            alignEnd = setOf(1)
+        )
+
+        builder.totalStrip(
+            label = "Total Amount Due",
+            value = Formatters.currency(bill.totalAmount),
+            color = if (bill.status == BillStatus.PAID) {
+                PdfDocumentBuilder.SUCCESS_GREEN
+            } else {
+                PdfDocumentBuilder.BRAND_TEAL
             }
+        )
 
-            document.finishPage(page)
+        builder.paragraph(
+            "Please settle this bill on or before ${Formatters.date(bill.dueDate)}. " +
+                "Late payments attract a per-day fine as agreed in your rental terms."
+        )
 
-            val dir = File(context.cacheDir, "bills").apply { mkdirs() }
-            val file = File(dir, "${bill.billNumber}.pdf")
-            FileOutputStream(file).use { document.writeTo(it) }
-            document.close()
-            file
-        }.getOrNull()
-    }
+        val dir = File(context.cacheDir, "bills").apply { mkdirs() }
+        builder.writeTo(File(dir, "${bill.billNumber}.pdf"))
+    }.getOrNull()
 
     fun billSummaryText(bill: Bill): String = buildString {
         appendLine("Bill Number: ${bill.billNumber}")
-        appendLine("Bill Date: ${dateFormat.format(Date(bill.billDate))}")
-        appendLine("Due Date: ${dateFormat.format(Date(bill.dueDate))}")
+        appendLine("Billing Month: ${Formatters.monthKeyToLabel(bill.billingMonth)}")
+        appendLine("Bill Date: ${Formatters.date(bill.billDate)}")
+        appendLine("Due Date: ${Formatters.date(bill.dueDate)}")
         appendLine("Tenant: ${bill.tenantName}")
         appendLine("Property: ${bill.propertyDisplay}")
-        appendLine("Rent: ₹${"%.2f".format(bill.rentAmount)}")
-        appendLine("Electricity: ₹${"%.2f".format(bill.electricityCharge)}")
-        appendLine("Water: ₹${"%.2f".format(bill.waterCharge)}")
-        appendLine("Maintenance: ₹${"%.2f".format(bill.maintenanceCharge)}")
-        appendLine("Other: ₹${"%.2f".format(bill.otherCharges)}")
-        appendLine("Total: ₹${"%.2f".format(bill.totalAmount)}")
+        appendLine("Rent: ${Formatters.currency(bill.rentAmount)}")
+        if (bill.electricityCharge > 0) appendLine("Electricity: ${Formatters.currency(bill.electricityCharge)}")
+        if (bill.waterCharge > 0) appendLine("Water: ${Formatters.currency(bill.waterCharge)}")
+        if (bill.maintenanceCharge > 0) appendLine("Maintenance: ${Formatters.currency(bill.maintenanceCharge)}")
+        if (bill.otherCharges > 0) appendLine("Other: ${Formatters.currency(bill.otherCharges)}")
+        appendLine("Total: ${Formatters.currency(bill.totalAmount)}")
         append("Status: ${bill.status.name}")
     }
 }

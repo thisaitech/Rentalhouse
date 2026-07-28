@@ -32,6 +32,7 @@ import com.example.rentalhub.theme.*
 import com.example.rentalhub.ui.components.AppBackTopBar
 import com.example.rentalhub.ui.components.AppTextFieldShape
 import com.example.rentalhub.ui.components.GradientButton
+import com.example.rentalhub.ui.components.LogoutButton
 import com.example.rentalhub.ui.components.appTextFieldColors
 import com.example.rentalhub.ui.theme.SlideUpFadeIn
 import com.example.rentalhub.ui.theme.UiDimens
@@ -45,6 +46,7 @@ import java.util.Locale
 fun AdminProfileScreen(
     userId: Long,
     onBack: () -> Unit,
+    onLogout: () -> Unit = {},
     viewModel: AdminProfileViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -233,6 +235,12 @@ fun AdminProfileScreen(
                 modifier = Modifier.fillMaxWidth(),
                 enabled = !uiState.isSaving
             )
+
+            Spacer(modifier = Modifier.height(UiDimens.sectionSpacing))
+
+            LogoutButton(onLogout = onLogout)
+
+            Spacer(modifier = Modifier.height(UiDimens.screenVertical))
         }
     }
 }

@@ -5,8 +5,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.CircleShape
@@ -35,6 +33,7 @@ import com.example.rentalhub.ui.components.StatCard
 import com.example.rentalhub.ui.theme.SlideUpFadeIn
 import com.example.rentalhub.ui.theme.UiDimens
 import com.example.rentalhub.ui.theme.pressScaleEffect
+import com.example.rentalhub.util.Formatters
 import java.text.SimpleDateFormat
 import java.util.*
 
@@ -196,56 +195,95 @@ fun AdminDashboardScreen(
 
             item {
                 SlideUpFadeIn(index = 1) {
-                LazyVerticalGrid(
-                    columns = GridCells.Fixed(2),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(200.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                    userScrollEnabled = false
-                ) {
-                    item {
-                        StatCard(
-                            title = "Total Properties",
-                            value = "${uiState.stats.totalProperties}",
-                            icon = Icons.Default.LocationCity,
-                            gradientColors = listOf(BlueLight, Blue),
-                            compact = true,
-                            onClick = onTotalPropertiesClick
-                        )
+                    val stats = uiState.stats
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        StatRow {
+                            StatCard(
+                                title = "Total Properties",
+                                value = "${stats.totalProperties}",
+                                icon = Icons.Default.LocationCity,
+                                gradientColors = listOf(BlueLight, Blue),
+                                compact = true,
+                                modifier = Modifier.weight(1f),
+                                onClick = onTotalPropertiesClick
+                            )
+                            StatCard(
+                                title = "Occupied",
+                                value = "${stats.occupied}",
+                                icon = Icons.Default.Home,
+                                gradientColors = listOf(TealLight, Teal),
+                                compact = true,
+                                modifier = Modifier.weight(1f),
+                                onClick = onOccupiedClick
+                            )
+                        }
+                        StatRow {
+                            StatCard(
+                                title = "Vacant",
+                                value = "${stats.vacant}",
+                                icon = Icons.Default.HomeWork,
+                                gradientColors = listOf(PurpleLight, Purple),
+                                compact = true,
+                                modifier = Modifier.weight(1f),
+                                onClick = onVacantClick
+                            )
+                            StatCard(
+                                title = "Monthly Collections",
+                                value = Formatters.currencyShort(stats.monthlyCollections),
+                                icon = Icons.Default.CurrencyRupee,
+                                gradientColors = listOf(AmberLight, Amber),
+                                compact = true,
+                                modifier = Modifier.weight(1f),
+                                onClick = onCollectionsClick
+                            )
+                        }
+                        StatRow {
+                            StatCard(
+                                title = "Houses",
+                                value = "${stats.totalHouses}",
+                                icon = Icons.Default.House,
+                                gradientColors = listOf(TealLight, Teal),
+                                compact = true,
+                                modifier = Modifier.weight(1f),
+                                onClick = onTotalPropertiesClick
+                            )
+                            StatCard(
+                                title = "Shops",
+                                value = "${stats.totalShops}",
+                                icon = Icons.Default.Storefront,
+                                gradientColors = listOf(BlueLight, Blue),
+                                compact = true,
+                                modifier = Modifier.weight(1f),
+                                onClick = onTotalPropertiesClick
+                            )
+                        }
+                        StatRow {
+                            StatCard(
+                                title = "Due Amount",
+                                value = Formatters.currencyShort(stats.dueAmounts),
+                                icon = Icons.Default.EventBusy,
+                                gradientColors = listOf(Red.copy(alpha = 0.75f), Red),
+                                compact = true,
+                                modifier = Modifier.weight(1f),
+                                onClick = { showUnpaidRentDialog = true }
+                            )
+                            StatCard(
+                                title = "Fine Collections",
+                                value = Formatters.currencyShort(stats.fineCollections),
+                                icon = Icons.Default.Gavel,
+                                gradientColors = listOf(PurpleLight, Purple),
+                                compact = true,
+                                modifier = Modifier.weight(1f),
+                                onClick = onCollectionsClick
+                            )
+                        }
+                        if (stats.overdueAccounts > 0) {
+                            OverdueAccountsStrip(
+                                count = stats.overdueAccounts,
+                                onClick = { showUnpaidRentDialog = true }
+                            )
+                        }
                     }
-                    item {
-                        StatCard(
-                            title = "Occupied",
-                            value = "${uiState.stats.occupied}",
-                            icon = Icons.Default.Home,
-                            gradientColors = listOf(TealLight, Teal),
-                            compact = true,
-                            onClick = onOccupiedClick
-                        )
-                    }
-                    item {
-                        StatCard(
-                            title = "Vacant",
-                            value = "${uiState.stats.vacant}",
-                            icon = Icons.Default.HomeWork,
-                            gradientColors = listOf(PurpleLight, Purple),
-                            compact = true,
-                            onClick = onVacantClick
-                        )
-                    }
-                    item {
-                        StatCard(
-                            title = "Collections",
-                            value = "₹${uiState.stats.monthlyCollections}",
-                            icon = Icons.Default.CurrencyRupee,
-                            gradientColors = listOf(AmberLight, Amber),
-                            compact = true,
-                            onClick = onCollectionsClick
-                        )
-                    }
-                }
                 }
             }
 
@@ -370,6 +408,47 @@ fun AdminDashboardScreen(
             }
             
             item { Spacer(modifier = Modifier.height(16.dp)) }
+        }
+    }
+}
+
+@Composable
+private fun StatRow(content: @Composable RowScope.() -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        content = content
+    )
+}
+
+@Composable
+private fun OverdueAccountsStrip(count: Int, onClick: () -> Unit) {
+    Surface(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(12.dp),
+        color = Red.copy(alpha = 0.12f)
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Icon(Icons.Default.ErrorOutline, contentDescription = null, tint = Red, modifier = Modifier.size(20.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    "$count Overdue Account${if (count == 1) "" else "s"}",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = Red,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    "Rent past the grace period — fines are accruing daily",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = TextMuted
+                )
+            }
+            Icon(Icons.Default.ChevronRight, contentDescription = null, tint = Red)
         }
     }
 }

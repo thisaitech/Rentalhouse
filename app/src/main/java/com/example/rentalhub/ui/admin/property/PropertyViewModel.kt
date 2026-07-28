@@ -1,8 +1,10 @@
 package com.example.rentalhub.ui.admin.property
 
+import android.net.Uri
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.rentalhub.data.local.PropertyImageStore
 import com.example.rentalhub.domain.model.Property
 import com.example.rentalhub.domain.model.PropertyStatus
 import com.example.rentalhub.domain.repository.PropertyRepository
@@ -21,6 +23,7 @@ import javax.inject.Inject
 class PropertyViewModel @Inject constructor(
     private val propertyRepository: PropertyRepository,
     private val rentalRepository: RentalRepository,
+    private val propertyImageStore: PropertyImageStore,
     savedStateHandle: SavedStateHandle
 ) : ViewModel() {
 
@@ -111,10 +114,31 @@ class PropertyViewModel @Inject constructor(
         }
     }
 
-    fun deleteProperty(propertyId: Long) {
+    /**
+     * Refuses to delete a property that still has an active lease, otherwise the
+     * tenant's rental mapping would point at a row that no longer exists.
+     */
+    fun deleteProperty(propertyId: Long, onResult: (Boolean, String) -> Unit = { _, _ -> }) {
         viewModelScope.launch {
+            if (propertyId in occupiedPropertyIds.value) {
+                onResult(false, "This property has an active lease. End the lease before deleting it.")
+                return@launch
+            }
             propertyRepository.delete(propertyId)
+            onResult(true, "Property deleted")
         }
+    }
+
+    /** Copies picked photos into app storage and appends their paths to the draft. */
+    fun stageImages(uris: List<Uri>, current: List<String>, onResult: (List<String>) -> Unit) {
+        viewModelScope.launch {
+            val saved = uris.mapNotNull { propertyImageStore.save(it) }
+            onResult(current + saved)
+        }
+    }
+
+    fun discardImage(path: String) {
+        propertyImageStore.delete(path)
     }
 
     private fun Property.withEffectiveStatus(occupiedIds: Set<Long>): Property {

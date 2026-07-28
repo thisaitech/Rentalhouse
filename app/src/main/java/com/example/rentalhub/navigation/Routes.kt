@@ -82,7 +82,7 @@ data object CustomerUtilityRoute
 data object CustomerPaymentRoute
 
 @Serializable
-data object PaymentGatewayRoute
+data class PaymentGatewayRoute(val method: String)
 
 @Serializable
 data object PaymentHistoryRoute

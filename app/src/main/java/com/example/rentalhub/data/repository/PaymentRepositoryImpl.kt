@@ -24,10 +24,10 @@ class PaymentRepositoryImpl @Inject constructor(
     override fun getByRentMonth(rentMonth: String): Flow<List<Payment>> = paymentDao.getAll().map { list -> list.filter { it.rentMonth == rentMonth }.map { it.toDomain() } }
     override fun getByRentalMappingAndMonth(rentalMappingId: Long, rentMonth: String): Flow<Payment?> = paymentDao.getAll().map { list -> list.find { it.rentalMappingId == rentalMappingId && it.rentMonth == rentMonth }?.toDomain() }
     override fun getTotalCollections(): Flow<Double> = paymentDao.sumTotalCollections().map { it ?: 0.0 }
-    override fun getTotalCollectionsByDateRange(startDate: Long, endDate: Long): Flow<Double> = paymentDao.sumCollectionsInDateRange(startDate, endDate).map { it ?: 0.0 }
+    override fun getTotalCollectionsByDateRange(startDate: Long, endDate: Long): Flow<Double> = paymentDao.sumTotalPaidInDateRange(startDate, endDate).map { it ?: 0.0 }
     override fun getRentCollectionsByDateRange(startDate: Long, endDate: Long): Flow<Double> = paymentDao.sumCollectionsInDateRange(startDate, endDate).map { it ?: 0.0 }
     override fun getTotalFineCollections(): Flow<Double> = paymentDao.sumFineCollections().map { it ?: 0.0 }
-    override fun getFineCollectionsByDateRange(startDate: Long, endDate: Long): Flow<Double> = paymentDao.sumFineCollections().map { it ?: 0.0 } // Approximate
+    override fun getFineCollectionsByDateRange(startDate: Long, endDate: Long): Flow<Double> = paymentDao.sumFinesInDateRange(startDate, endDate).map { it ?: 0.0 }
     override fun getCount(): Flow<Int> = paymentDao.getAll().map { it.size }
     override suspend fun insert(payment: Payment): Long = paymentDao.insert(payment.toEntity())
     override suspend fun update(payment: Payment) = paymentDao.update(payment.toEntity())
@@ -46,8 +46,8 @@ fun PaymentEntity.toDomain() = Payment(
     rentAmount = rentAmount,
     fineAmount = fineAmount,
     totalPaid = totalPaid,
-    paymentMethod = if (paymentMethod.isEmpty()) PaymentMethod.CASH else PaymentMethod.valueOf(paymentMethod),
-    status = PaymentStatus.valueOf(status),
+    paymentMethod = PaymentMethod.fromString(paymentMethod),
+    status = PaymentStatus.fromString(status),
     createdAt = createdAt
 )
 
